@@ -9,7 +9,7 @@ import { adminInventoryService } from '../application/adminInventoryService';
 import { PRODUCT_IMAGE_PLACEHOLDER } from '../domain/catalog/adminCatalog';
 import {
   LOW_STOCK_LIMIT, MOVEMENT_TYPES, dayOf, filterInventory, inventoryStats, movementReasonText, movementTypeLabel,
-  productCategoryId, stockAlerts, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toCsv, toMovementQuery,
+  productCategoryId, stockAlerts, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toCsv, toMovementQuery, withVariants,
 } from '../domain/inventory/inventory';
 
 const { tx, locale } = useAdminText();
@@ -68,6 +68,34 @@ const rangeText = computed(() => {
 watch([search, categoryFilter, statusFilter], () => { page.value = 1; });
 watch(lastPage, (last) => { if (page.value > last) page.value = last; });
 
+// The products list carries only the main variant's stock: each product's details are read (a few at a time)
+// so a product with variants shows the total of all of them and each variant with its own stock.
+const variantsPending = ref(0);
+const expanded = ref(new Set());
+const toggleExpand = (id) => {
+  const next = new Set(expanded.value);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  expanded.value = next;
+};
+let enrichRun = 0;
+const loadVariants = async () => {
+  const run = ++enrichRun;
+  const queue = products.value.map((product) => product.id);
+  variantsPending.value = queue.length;
+  const worker = async () => {
+    while (queue.length && run === enrichRun) {
+      const id = queue.shift();
+      try {
+        const variants = await adminInventoryService.getVariants(id);
+        const index = products.value.findIndex((product) => String(product.id) === String(id));
+        if (run === enrichRun && index >= 0) products.value[index] = withVariants(products.value[index], variants);
+      } catch { /* that product keeps its main stock */ }
+      if (run === enrichRun) variantsPending.value -= 1;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+};
+
 const loadStock = async () => {
   loading.value = true;
   loadError.value = false;
@@ -78,13 +106,17 @@ const loadStock = async () => {
   } finally {
     loading.value = false;
   }
+  if (!loadError.value) loadVariants();
 };
 
 const resetFilters = () => { search.value = ''; categoryFilter.value = ''; statusFilter.value = ''; };
 
 const exportCsv = () => {
   const header = [tx('رقم المنتج', 'Product #'), tx('المنتج', 'Product'), tx('القسم', 'Category'), tx('السعر', 'Price'), tx('المتوفر', 'In stock'), tx('الحالة', 'Status')];
-  const rows = filtered.value.map((product) => [product.id, nameOf(product), categoryLabel(product), product.final_price ?? product.price ?? '', product.stock ?? 0, stockStatusLabel(stockStatus(product.stock), locale.value)]);
+  const rows = filtered.value.flatMap((product) => [
+    [product.id, nameOf(product), categoryLabel(product), product.final_price ?? product.price ?? '', product.stock ?? 0, stockStatusLabel(stockStatus(product.stock), locale.value)],
+    ...(product.variants || []).map((variant) => [variant.id, `${nameOf(product)} — ${variant.label}`, categoryLabel(product), variant.price ?? '', variant.stock, stockStatusLabel(stockStatus(variant.stock), locale.value)]),
+  ]);
   const blob = new Blob([toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -97,14 +129,29 @@ const exportCsv = () => {
 // ---------- adjust ----------
 const adjustTarget = ref(null);
 const adjustMode = ref('add');
-const openAdjust = (product, mode) => {
+// A variant is adjusted on its own id; its product's total is then recalculated.
+const openAdjust = (item, mode, parent = null) => {
   adjustMode.value = mode;
-  adjustTarget.value = { id: product.id, name: nameOf(product), stock: Number(product.stock) || 0 };
+  adjustTarget.value = parent
+    ? { id: item.id, name: `${nameOf(parent)} — ${item.label}`, stock: Number(item.stock) || 0, parentId: parent.id }
+    : { id: item.id, name: nameOf(item), stock: Number(item.stock) || 0 };
 };
 const onAdjusted = ({ stock }) => {
-  const target = products.value.find((product) => String(product.id) === String(adjustTarget.value.id));
-  const before = Number(target?.stock) || 0;
-  if (target) target.stock = stock;
+  let before;
+  if (adjustTarget.value.parentId != null) {
+    const parent = products.value.find((product) => String(product.id) === String(adjustTarget.value.parentId));
+    const variant = parent?.variants?.find((item) => String(item.id) === String(adjustTarget.value.id));
+    before = Number(variant?.stock) || 0;
+    if (variant) variant.stock = stock;
+    if (parent) {
+      parent.stock = parent.variants.reduce((sum, item) => sum + Math.max(0, Number(item.stock) || 0), 0);
+      if (variant?.isMain) parent.mainStock = stock;
+    }
+  } else {
+    const target = products.value.find((product) => String(product.id) === String(adjustTarget.value.id));
+    before = Number(target?.stock) || 0;
+    if (target) target.stock = stock;
+  }
   const diff = Math.abs(stock - before);
   toast(adjustMode.value === 'remove'
     ? tx(`تم خصم ${diff} من «${adjustTarget.value.name}». المتوفر الآن ${stock}`, `Removed ${diff} from “${adjustTarget.value.name}”. Now ${stock} in stock`)
@@ -115,6 +162,7 @@ const onAdjusted = ({ stock }) => {
 };
 
 const openProduct = (product) => router.push({ name: 'InventoryProduct', params: { id: product.id } });
+const hasVariants = (product) => Boolean(product.variants?.length);
 
 // ---------- movements ----------
 const report = ref(null);
@@ -269,7 +317,8 @@ onMounted(() => {
               <td colspan="7">{{ tx('لا توجد منتجات مطابقة', 'No matching products') }} <button class="link-btn" type="button" @click="resetFilters">{{ tx('مسح الفلاتر', 'Clear filters') }}</button></td>
             </tr>
             <template v-else>
-            <tr v-for="product in pageRows" :key="product.id" class="data-row" data-testid="stock-row" :data-id="product.id" :data-status="stockStatus(product.stock)">
+            <template v-for="product in pageRows" :key="product.id">
+            <tr class="data-row" data-testid="stock-row" :data-id="product.id" :data-status="stockStatus(product.stock)">
               <td>
                 <div class="product-cell">
                   <img :src="productImage(product)" alt="" class="product-thumb" @error="onImageError" />
@@ -282,6 +331,10 @@ onMounted(() => {
               <td class="center">
                 <div class="stock-cell">
                   <b data-testid="row-stock">{{ product.stock ?? 0 }}</b>
+                  <button v-if="hasVariants(product)" type="button" class="variants-toggle" :aria-expanded="expanded.has(product.id)" data-testid="variants-toggle" @click="toggleExpand(product.id)">
+                    {{ tx(`إجمالي ${product.variants.length} فاريانت`, `Total of ${product.variants.length} variants`) }}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" :class="{ open: expanded.has(product.id) }"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
  <span class="stock-bar"><span :class="stockStatus(product.stock)" :style="{ width: stockBarPercent(product.stock) + '%' }"></span></span>
                   <span class="status-pill mobile-status" :class="stockStatus(product.stock)">{{ stockStatusLabel(stockStatus(product.stock), locale) }}</span>
                 </div>
@@ -292,20 +345,62 @@ onMounted(() => {
                   <button class="action-btn view" type="button" :title="tx('سجل الحركة', 'Movement history')" data-testid="view-product" @click="openProduct(product)">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
+                  <button v-if="hasVariants(product)" class="action-btn" type="button" :title="tx('عرض الفاريانتس وتعديل مخزونها', 'Show the variants and change their stock')" data-testid="expand-variants" @click="toggleExpand(product.id)">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" :class="{ 'chev-open': expanded.has(product.id) }"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <template v-else>
                   <button class="action-btn add" type="button" :title="tx('إضافة مخزون', 'Add stock')" data-testid="add-stock" @click="openAdjust(product, 'add')">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   </button>
                   <button class="action-btn remove" type="button" :title="Number(product.stock) > 0 ? tx('خصم مخزون', 'Remove stock') : tx('لا يوجد مخزون للخصم', 'Nothing to remove')" :disabled="!(Number(product.stock) > 0)" data-testid="remove-stock" @click="openAdjust(product, 'remove')">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   </button>
+                  </template>
+                </div>
+              </td>
+            </tr>
+            <template v-if="hasVariants(product) && expanded.has(product.id)">
+            <tr v-for="variant in product.variants" :key="`v-${variant.id}`" class="data-row variant-row" :class="{ dim: !variant.active }" data-testid="variant-row" :data-id="variant.id" :data-status="stockStatus(variant.stock)">
+              <td>
+                <div class="product-cell variant-cell">
+                  <span class="variant-branch" aria-hidden="true"></span>
+                  <button type="button" class="product-name" @click="openProduct(variant)">{{ variant.label || tx('الفاريانت الأساسي', 'Main variant') }}</button>
+                  <span v-if="variant.isMain" class="main-tag">{{ tx('الأساسي', 'Main') }}</span>
+                </div>
+              </td>
+              <td class="muted ltr-num col-wide">#{{ variant.id }}</td>
+              <td class="muted col-wide">—</td>
+              <td class="col-wide"><RiyalAmount :value="variant.price" /></td>
+              <td class="center">
+                <div class="stock-cell">
+                  <b data-testid="variant-stock">{{ variant.stock }}</b>
+                  <span class="stock-bar"><span :class="stockStatus(variant.stock)" :style="{ width: stockBarPercent(variant.stock) + '%' }"></span></span>
+                  <span class="status-pill mobile-status" :class="stockStatus(variant.stock)">{{ stockStatusLabel(stockStatus(variant.stock), locale) }}</span>
+                </div>
+              </td>
+              <td class="center col-status"><span class="status-pill" :class="stockStatus(variant.stock)">{{ stockStatusLabel(stockStatus(variant.stock), locale) }}</span></td>
+              <td class="center">
+                <div class="actions-group">
+                  <button class="action-btn view" type="button" :title="tx('سجل الحركة', 'Movement history')" data-testid="view-variant" @click="openProduct(variant)">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button class="action-btn add" type="button" :title="tx('إضافة مخزون', 'Add stock')" data-testid="variant-add-stock" @click="openAdjust(variant, 'add', product)">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </button>
+                  <button class="action-btn remove" type="button" :title="variant.stock > 0 ? tx('خصم مخزون', 'Remove stock') : tx('لا يوجد مخزون للخصم', 'Nothing to remove')" :disabled="!(variant.stock > 0)" data-testid="variant-remove-stock" @click="openAdjust(variant, 'remove', product)">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </button>
                 </div>
               </td>
             </tr>
             </template>
+            </template>
+
+            </template>
           </tbody>
         </table>
         <div v-if="!loading && !loadError && filtered.length" class="table-footer">
-          <span class="muted" data-testid="stock-range">{{ rangeText }}</span>
+          <span class="muted" data-testid="stock-range">{{ rangeText }}<template v-if="variantsPending > 0"> · {{ tx('جارٍ حساب كميات الفاريانتس…', 'Adding up the variants…') }}</template></span>
           <div class="pager">
             <button type="button" :disabled="page <= 1" :aria-label="tx('السابق', 'Previous')" data-testid="page-prev" @click="page -= 1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline :points="locale === 'en' ? '15 18 9 12 15 6' : '9 18 15 12 9 6'"/></svg></button>
             <span class="page-num" dir="ltr" data-testid="page-num">{{ page }} / {{ lastPage }}</span>
@@ -487,6 +582,14 @@ onMounted(() => {
 .data-table th.center, .data-table td.center { text-align: center; }
 .data-row:hover td { background: #fafafa; }
 .data-row.dim { opacity: 0.55; }
+.variant-row td { background: #fcf9fb; }
+.variant-row:hover td { background: #f7eff3; }
+.variant-cell { padding-inline-start: 1.6rem; position: relative; }
+.variant-branch { position: absolute; inset-inline-start: 0.55rem; top: -0.9rem; width: 0.8rem; height: 1.6rem; border-inline-start: 2px solid #e5c9d6; border-bottom: 2px solid #e5c9d6; border-end-start-radius: 6px; }
+.main-tag { font-size: 0.68rem; font-weight: 800; color: #660033; background: rgba(102, 0, 51, 0.1); border-radius: 999px; padding: 0.1rem 0.5rem; }
+.variants-toggle { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.2rem; padding: 0.1rem 0.5rem; border: none; border-radius: 999px; background: rgba(102, 0, 51, 0.08); color: #660033; font-family: inherit; font-size: 0.7rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.variants-toggle svg { transition: transform 0.15s; }
+.variants-toggle svg.open, .chev-open { transform: rotate(180deg); }
 .state-row td { text-align: center; color: #6b7280; padding: 2.5rem; }
 .muted { color: #6b7280; }
 .nowrap { white-space: nowrap; }

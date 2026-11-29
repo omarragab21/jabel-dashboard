@@ -47,13 +47,43 @@ export const stockBarPercent = (stock) => Math.max(0, Math.min(100, Math.round((
 
 const unitPrice = (product) => count(product.final_price ?? product.price);
 
+// Variants: GET /v1/dashboard/products/{id} returns variants: [{ id, is_main, price, final_price, number, attributes }].
+// The products list only carries the main variant's `number`, so a product with several variants is enriched
+// from its details: `stock` becomes the total of all variants and `variants` lists each one.
+const variantLabel = (attributes) => {
+  if (Array.isArray(attributes)) return attributes.map((item) => item?.name || item?.value || '').filter(Boolean).join(' · ');
+  if (!attributes || typeof attributes !== 'object') return '';
+  return Object.entries(attributes)
+    .map(([group, values]) => `${group}: ${(Array.isArray(values) ? values : [values]).map((value) => value?.name ?? value).filter(Boolean).join(' / ')}`)
+    .join(' · ');
+};
+
+export const toStockVariants = (detail = {}) => (Array.isArray(detail?.variants) ? detail.variants : []).map((raw) => ({
+  id: raw.id,
+  isMain: raw.is_main === true || raw.is_main === 1,
+  active: raw.is_active !== false && raw.is_active !== 0,
+  label: variantLabel(raw.attributes),
+  price: raw.final_price ?? raw.discount_price ?? raw.price,
+  final_price: raw.final_price ?? raw.price,
+  stock: count(raw.number ?? raw.stock ?? raw.quantity),
+}));
+
+/** The product with its variants: the total stock of all variants, or unchanged when it has only one. */
+export const withVariants = (product, variants = []) => {
+  if (variants.length < 2) return { ...product, variants: [] };
+  const sorted = [...variants].sort((a, b) => Number(b.isMain) - Number(a.isMain) || Number(a.id) - Number(b.id));
+  return { ...product, mainStock: product.stock, stock: sorted.reduce((sum, variant) => sum + Math.max(0, variant.stock), 0), variants: sorted };
+};
+
 export const inventoryStats = (products = []) => products.reduce((stats, product) => {
   const stock = count(product.stock);
   const status = stockStatus(stock);
   stats.total += 1;
   if (status === 'out') stats.out += 1;
   if (status === 'low') stats.low += 1;
-  stats.value += Math.max(0, stock) * unitPrice(product);
+  stats.value += product.variants?.length
+    ? product.variants.reduce((sum, variant) => sum + Math.max(0, variant.stock) * count(variant.final_price), 0)
+    : Math.max(0, stock) * unitPrice(product);
   return stats;
 }, { total: 0, out: 0, low: 0, value: 0 });
 
