@@ -68,6 +68,16 @@ export const toStockVariants = (detail = {}) => (Array.isArray(detail?.variants)
   stock: count(raw.number ?? raw.stock ?? raw.quantity),
 }));
 
+/** "5 متغيرات" / "2 variants": the Arabic counted noun follows the number (2 is dual, 3-10 plural, 11+ singular). */
+export const variantsCountText = (n, lang = 'ar') => {
+  const total = Number(n) || 0;
+  if (lang === 'en') return `${total} ${total === 1 ? 'variant' : 'variants'}`;
+  if (total === 1) return 'متغير واحد';
+  if (total === 2) return 'متغيران';
+  if (total >= 3 && total <= 10) return `${total} متغيرات`;
+  return `${total} متغيرًا`;
+};
+
 /** The product with its variants: the total stock of all variants, or unchanged when it has only one. */
 export const withVariants = (product, variants = []) => {
   if (variants.length < 2) return { ...product, variants: [] };

@@ -8,7 +8,7 @@ import StockAdjustDialog from '../components/StockAdjustDialog.vue';
 import { adminInventoryService } from '../application/adminInventoryService';
 import { PRODUCT_IMAGE_PLACEHOLDER } from '../domain/catalog/adminCatalog';
 import {
-  MOVEMENT_TYPES, dayOf, movementReasonText, movementTypeLabel, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toMovementQuery,
+  MOVEMENT_TYPES, dayOf, movementReasonText, variantsCountText, movementTypeLabel, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toMovementQuery,
 } from '../domain/inventory/inventory';
 
 const { tx, locale } = useAdminText();
@@ -34,7 +34,7 @@ const variants = ref([]);
 const selectedId = ref(route.query.variant ? String(route.query.variant) : null);
 const hasMany = computed(() => variants.value.length > 1);
 const selectedVariant = computed(() => variants.value.find((variant) => String(variant.id) === String(selectedId.value)) || null);
-const variantName = (variant) => (hasMany.value ? (variant?.label || tx('الفاريانت الأساسي', 'Main variant')) : nameOf(product.value));
+const variantName = (variant) => (hasMany.value ? (variant?.label || tx('المتغير الأساسي', 'Main variant')) : nameOf(product.value));
 const stock = computed(() => (variants.value.length
   ? variants.value.reduce((sum, variant) => sum + Math.max(0, Number(variant.stock) || 0), 0)
   : Number(product.value?.stock) || 0));
@@ -157,17 +157,17 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
 
       <div class="stats-grid">
         <div class="stat-card" data-testid="detail-stock">
-          <span class="stat-label">{{ hasMany ? tx(`الكمية الحالية (إجمالي ${variants.length} فاريانت)`, `Current stock (total of ${variants.length} variants)`) : tx('الكمية الحالية', 'Current stock') }}</span>
+          <span class="stat-label">{{ hasMany ? tx(`الكمية الحالية (إجمالي ${variantsCountText(variants.length, 'ar')})`, `Current stock (total of ${variantsCountText(variants.length, 'en')})`) : tx('الكمية الحالية', 'Current stock') }}</span>
           <b class="stat-value" data-testid="detail-stock-value">{{ stock }}</b>
           <span class="stock-bar"><span :class="status" :style="{ width: stockBarPercent(stock) + '%' }"></span></span>
           <span class="status-pill" :class="status" data-testid="detail-status">{{ stockStatusLabel(status, locale) }}</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">{{ hasMany ? tx('إجمالي الوارد (الفاريانت المحدد)', 'Total in (selected variant)') : tx('إجمالي الوارد', 'Total in') }}</span>
+          <span class="stat-label">{{ hasMany ? tx('إجمالي الوارد (المتغير المحدد)', 'Total in (selected variant)') : tx('إجمالي الوارد', 'Total in') }}</span>
           <b class="stat-value pos" dir="ltr" data-testid="detail-in">{{ report ? signed(report.overview.unitsIn) : '…' }}</b>
         </div>
         <div class="stat-card">
-          <span class="stat-label">{{ hasMany ? tx('إجمالي الصادر (الفاريانت المحدد)', 'Total out (selected variant)') : tx('إجمالي الصادر', 'Total out') }}</span>
+          <span class="stat-label">{{ hasMany ? tx('إجمالي الصادر (المتغير المحدد)', 'Total out (selected variant)') : tx('إجمالي الصادر', 'Total out') }}</span>
           <b class="stat-value neg" dir="ltr" data-testid="detail-out">{{ report ? (report.overview.unitsOut ? `-${report.overview.unitsOut}` : 0) : '…' }}</b>
         </div>
         <div class="stat-card">
@@ -180,16 +180,16 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
         <div class="history-head">
           <h2>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/></svg>
-            {{ hasMany ? tx('الفاريانتس', 'Variants') : tx('المخزون', 'Stock') }}
+            {{ hasMany ? tx('المتغيرات', 'Variants') : tx('المخزون', 'Stock') }}
             <span v-if="hasMany" class="count">{{ variants.length }}</span>
           </h2>
-          <span class="muted small">{{ tx('اضغط «عرض» لسجل حركة الفاريانت، و+ أو − لتعديل مخزونه.', 'Press “View” for a variant’s history, and + or − to change its stock.') }}</span>
+          <span class="muted small hint-text" :dir="locale === 'en' ? 'ltr' : 'rtl'">{{ tx('اضغط زر «العرض» لسجل حركة المتغير، وزر «إضافة» أو «خصم» لتعديل مخزونه.', 'Press “View” for a variant’s history, and “Add” or “Remove” to change its stock.') }}</span>
         </div>
         <div class="table-scroll">
           <table class="data-table variants-table">
             <thead>
               <tr>
-                <th>{{ hasMany ? tx('الفاريانت', 'Variant') : tx('المنتج', 'Product') }}</th>
+                <th>{{ hasMany ? tx('المتغير', 'Variant') : tx('المنتج', 'Product') }}</th>
                 <th>{{ tx('الرقم', 'Number') }}</th>
                 <th>{{ tx('السعر', 'Price') }}</th>
                 <th class="center">{{ tx('المتوفر', 'In stock') }}</th>
@@ -200,7 +200,7 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
             <tbody>
               <tr v-for="variant in variants" :key="variant.id" class="data-row variant-row" :class="{ selected: String(variant.id) === String(selectedId), dim: !variant.active }" data-testid="variant-row" :data-id="variant.id">
                 <td>
-                  <span class="variant-label">{{ variantName(variant) }}</span>
+                  <bdi class="variant-label">{{ variantName(variant) }}</bdi>
                   <span v-if="hasMany && variant.isMain" class="main-tag">{{ tx('الأساسي', 'Main') }}</span>
                 </td>
                 <td class="muted" dir="ltr">#{{ variant.id }}</td>
@@ -233,7 +233,7 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
         <div class="history-head">
           <h2>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
-            {{ tx('سجل حركة المخزون', 'Stock movement history') }}<template v-if="hasMany && selectedVariant"> — {{ variantName(selectedVariant) }}</template>
+            {{ tx('سجل حركة المخزون', 'Stock movement history') }}<template v-if="hasMany && selectedVariant"> — <bdi>{{ variantName(selectedVariant) }}</bdi></template>
             <span v-if="report" class="count" data-testid="detail-count">{{ report.overview.transactions }}</span>
           </h2>
           <div class="history-filters">
@@ -345,6 +345,7 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
 
 .variants-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; }
 .variants-card .small { font-size: 0.75rem; }
+.hint-text { text-align: start; unicode-bidi: isolate; }
 .variant-row.selected td { background: #fbf3f7; }
 .variant-row.selected td:first-child { box-shadow: inset -3px 0 0 #660033; }
 [dir='ltr'] .variant-row.selected td:first-child { box-shadow: inset 3px 0 0 #660033; }

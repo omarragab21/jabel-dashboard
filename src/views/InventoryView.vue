@@ -8,7 +8,7 @@ import { adminInventoryService } from '../application/adminInventoryService';
 import { PRODUCT_IMAGE_PLACEHOLDER } from '../domain/catalog/adminCatalog';
 import {
   LOW_STOCK_LIMIT, MOVEMENT_TYPES, dayOf, filterInventory, inventoryStats, movementReasonText, movementTypeLabel,
-  productCategoryId, stockAlerts, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toCsv, toMovementQuery, withVariants,
+  productCategoryId, stockAlerts, stockBarPercent, stockStatus, stockStatusLabel, timeOf, toCsv, toMovementQuery, variantsCountText, withVariants,
 } from '../domain/inventory/inventory';
 
 const { tx, locale } = useAdminText();
@@ -278,7 +278,7 @@ onMounted(() => {
               <td class="center">
                 <div class="stock-cell">
                   <b data-testid="row-stock">{{ product.stock ?? 0 }}</b>
-                  <span v-if="hasVariants(product)" class="variants-caption" data-testid="variants-count">{{ tx(`إجمالي ${product.variants.length} فاريانت`, `Total of ${product.variants.length} variants`) }}</span>
+                  <span v-if="hasVariants(product)" class="variants-caption" data-testid="variants-count">{{ tx(`إجمالي ${variantsCountText(product.variants.length, 'ar')}`, `Total of ${variantsCountText(product.variants.length, 'en')}`) }}</span>
  <span class="stock-bar"><span :class="stockStatus(product.stock)" :style="{ width: stockBarPercent(product.stock) + '%' }"></span></span>
                   <span class="status-pill mobile-status" :class="stockStatus(product.stock)">{{ stockStatusLabel(stockStatus(product.stock), locale) }}</span>
                 </div>
@@ -298,7 +298,7 @@ onMounted(() => {
           </tbody>
         </table>
         <div v-if="!loading && !loadError && filtered.length" class="table-footer">
-          <span class="muted" data-testid="stock-range">{{ rangeText }}<template v-if="variantsPending > 0"> · {{ tx('جارٍ حساب كميات الفاريانتس…', 'Adding up the variants…') }}</template></span>
+          <span class="muted" data-testid="stock-range">{{ rangeText }}<template v-if="variantsPending > 0"> · {{ tx('جارٍ حساب كميات المتغيرات…', 'Adding up the variants…') }}</template></span>
           <div class="pager">
             <button type="button" :disabled="page <= 1" :aria-label="tx('السابق', 'Previous')" data-testid="page-prev" @click="page -= 1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline :points="locale === 'en' ? '15 18 9 12 15 6' : '9 18 15 12 9 6'"/></svg></button>
             <span class="page-num" dir="ltr" data-testid="page-num">{{ page }} / {{ lastPage }}</span>
@@ -478,7 +478,7 @@ onMounted(() => {
 .data-table th.center, .data-table td.center { text-align: center; }
 .data-row:hover td { background: #fafafa; }
 .data-row.dim { opacity: 0.55; }
-.variants-caption { display: inline-block; margin-top: 0.2rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(102, 0, 51, 0.08); color: #660033; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+.variants-caption { unicode-bidi: isolate; display: inline-block; margin-top: 0.2rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(102, 0, 51, 0.08); color: #660033; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .state-row td { text-align: center; color: #6b7280; padding: 2.5rem; }
 .muted { color: #6b7280; }
 .nowrap { white-space: nowrap; }
