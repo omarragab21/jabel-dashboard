@@ -29,7 +29,18 @@ const rangeInvalid = computed(() => toMovementQuery(filters.value) === null);
 
 const nameOf = (item) => item?.name_i18n?.[locale.value] || item?.name_i18n?.ar || item?.name_i18n?.en || item?.name || '';
 const image = computed(() => (Array.isArray(product.value?.images) && product.value.images[0]) || PRODUCT_IMAGE_PLACEHOLDER);
-const stock = computed(() => Number(product.value?.stock) || 0);
+// Variants: each one has its own id, stock, history and +/- buttons. A product without variants is shown as one row.
+const variants = ref([]);
+const selectedId = ref(route.query.variant ? String(route.query.variant) : null);
+const hasMany = computed(() => variants.value.length > 1);
+const selectedVariant = computed(() => variants.value.find((variant) => String(variant.id) === String(selectedId.value)) || null);
+const variantName = (variant) => (hasMany.value ? (variant?.label || tx('الفاريانت الأساسي', 'Main variant')) : nameOf(product.value));
+const stock = computed(() => (variants.value.length
+  ? variants.value.reduce((sum, variant) => sum + Math.max(0, Number(variant.stock) || 0), 0)
+  : Number(product.value?.stock) || 0));
+const stockValue = computed(() => (variants.value.length
+  ? variants.value.reduce((sum, variant) => sum + Math.max(0, Number(variant.stock) || 0) * Number(variant.final_price ?? variant.price ?? 0), 0)
+  : stock.value * Number(product.value?.final_price ?? product.value?.price ?? 0)));
 const status = computed(() => stockStatus(stock.value));
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 
@@ -38,7 +49,16 @@ const loadProduct = async () => {
   notFound.value = false;
   loadError.value = false;
   try {
-    product.value = await adminInventoryService.getProduct(productId.value);
+    const [loaded, list] = await Promise.all([
+      adminInventoryService.getProduct(productId.value),
+      adminInventoryService.getVariants(productId.value).catch(() => []),
+    ]);
+    product.value = loaded;
+    const own = { id: loaded.id, isMain: true, active: loaded.is_active !== false, label: '', price: loaded.final_price ?? loaded.price, final_price: loaded.final_price ?? loaded.price, stock: Number(loaded.stock) || 0 };
+    variants.value = (list.length ? list : [own]).slice().sort((a, b) => Number(b.isMain) - Number(a.isMain) || Number(a.id) - Number(b.id));
+    if (!variants.value.some((variant) => String(variant.id) === String(selectedId.value))) {
+      selectedId.value = String((variants.value.find((variant) => variant.isMain) || variants.value[0]).id);
+    }
   } catch (error) {
     if (error?.response?.status === 404) notFound.value = true;
     else loadError.value = true;
@@ -53,7 +73,7 @@ const loadHistory = async () => {
   historyLoading.value = true;
   historyError.value = false;
   try {
-    report.value = await adminInventoryService.productMovements(productId.value, query);
+    report.value = await adminInventoryService.productMovements(selectedId.value || productId.value, query);
   } catch (error) {
     if (error?.response?.status === 404) notFound.value = true;
     else historyError.value = true;
@@ -67,30 +87,44 @@ watch(filters, () => {
   else loadHistory();
 }, { deep: true });
 watch(page, loadHistory);
-watch(productId, () => { page.value = 1; loadProduct(); loadHistory(); });
+watch(productId, async () => { page.value = 1; selectedId.value = null; await loadProduct(); loadHistory(); });
+const selectVariant = (variant) => {
+  if (String(variant.id) === String(selectedId.value)) return;
+  selectedId.value = String(variant.id);
+  report.value = null;
+  if (page.value !== 1) page.value = 1;
+  else loadHistory();
+};
 
 const adjustMode = ref('add');
 const adjustTarget = ref(null);
-const openAdjust = (mode) => {
+const openAdjust = (variant, mode) => {
   adjustMode.value = mode;
-  adjustTarget.value = { id: product.value.id, name: nameOf(product.value), stock: stock.value };
+  adjustTarget.value = {
+    id: variant.id,
+    name: hasMany.value ? `${nameOf(product.value)} — ${variantName(variant)}` : nameOf(product.value),
+    stock: Number(variant.stock) || 0,
+  };
 };
 const toastText = ref('');
 let toastTimer;
 const onAdjusted = ({ stock: next }) => {
-  const diff = Math.abs(next - stock.value);
-  product.value = { ...product.value, stock: next, number: next };
+  const variant = variants.value.find((item) => String(item.id) === String(adjustTarget.value.id));
+  const diff = Math.abs(next - (Number(variant?.stock) || 0));
+  if (variant) variant.stock = next;
   toastText.value = adjustMode.value === 'remove'
     ? tx(`تم خصم ${diff}. المتوفر الآن ${next}`, `Removed ${diff}. Now ${next} in stock`)
     : tx(`تمت إضافة ${diff}. المتوفر الآن ${next}`, `Added ${diff}. Now ${next} in stock`);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastText.value = ''; }, 4000);
+  const adjustedId = adjustTarget.value.id;
   adjustTarget.value = null;
+  if (String(adjustedId) !== String(selectedId.value)) { selectedId.value = String(adjustedId); report.value = null; }
   if (page.value !== 1) page.value = 1;
   else loadHistory();
 };
 
-onMounted(() => { loadProduct(); loadHistory(); });
+onMounted(async () => { await loadProduct(); loadHistory(); });
 </script>
 
 <template>
@@ -119,44 +153,87 @@ onMounted(() => { loadProduct(); loadHistory(); });
             <p class="product-meta">#{{ product.id }} · {{ nameOf(product.category) || tx('غير محدد', 'Uncategorized') }} · <RiyalAmount :value="product.final_price ?? product.price" /></p>
           </div>
         </div>
-        <div class="header-actions">
-          <button type="button" class="btn add" data-testid="detail-add-stock" @click="openAdjust('add')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            {{ tx('إضافة مخزون', 'Add stock') }}
-          </button>
-          <button type="button" class="btn remove" :disabled="stock <= 0" data-testid="detail-remove-stock" @click="openAdjust('remove')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            {{ tx('خصم مخزون', 'Remove stock') }}
-          </button>
-        </div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-card" data-testid="detail-stock">
-          <span class="stat-label">{{ tx('الكمية الحالية', 'Current stock') }}</span>
+          <span class="stat-label">{{ hasMany ? tx(`الكمية الحالية (إجمالي ${variants.length} فاريانت)`, `Current stock (total of ${variants.length} variants)`) : tx('الكمية الحالية', 'Current stock') }}</span>
           <b class="stat-value" data-testid="detail-stock-value">{{ stock }}</b>
           <span class="stock-bar"><span :class="status" :style="{ width: stockBarPercent(stock) + '%' }"></span></span>
           <span class="status-pill" :class="status" data-testid="detail-status">{{ stockStatusLabel(status, locale) }}</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">{{ tx('إجمالي الوارد', 'Total in') }}</span>
+          <span class="stat-label">{{ hasMany ? tx('إجمالي الوارد (الفاريانت المحدد)', 'Total in (selected variant)') : tx('إجمالي الوارد', 'Total in') }}</span>
           <b class="stat-value pos" dir="ltr" data-testid="detail-in">{{ report ? signed(report.overview.unitsIn) : '…' }}</b>
         </div>
         <div class="stat-card">
-          <span class="stat-label">{{ tx('إجمالي الصادر', 'Total out') }}</span>
+          <span class="stat-label">{{ hasMany ? tx('إجمالي الصادر (الفاريانت المحدد)', 'Total out (selected variant)') : tx('إجمالي الصادر', 'Total out') }}</span>
           <b class="stat-value neg" dir="ltr" data-testid="detail-out">{{ report ? (report.overview.unitsOut ? `-${report.overview.unitsOut}` : 0) : '…' }}</b>
         </div>
         <div class="stat-card">
           <span class="stat-label">{{ tx('قيمة المخزون الحالي', 'Current stock value') }}</span>
-          <b class="stat-value"><RiyalAmount :value="Math.round(stock * Number(product.final_price ?? product.price ?? 0))" /></b>
+          <b class="stat-value"><RiyalAmount :value="Math.round(stockValue)" /></b>
         </div>
       </div>
 
-      <div class="history-card">
+      <div class="variants-card" data-testid="variants-card">
+        <div class="history-head">
+          <h2>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/></svg>
+            {{ hasMany ? tx('الفاريانتس', 'Variants') : tx('المخزون', 'Stock') }}
+            <span v-if="hasMany" class="count">{{ variants.length }}</span>
+          </h2>
+          <span class="muted small">{{ tx('اضغط «عرض» لسجل حركة الفاريانت، و+ أو − لتعديل مخزونه.', 'Press “View” for a variant’s history, and + or − to change its stock.') }}</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table variants-table">
+            <thead>
+              <tr>
+                <th>{{ hasMany ? tx('الفاريانت', 'Variant') : tx('المنتج', 'Product') }}</th>
+                <th>{{ tx('الرقم', 'Number') }}</th>
+                <th>{{ tx('السعر', 'Price') }}</th>
+                <th class="center">{{ tx('المتوفر', 'In stock') }}</th>
+                <th class="center">{{ tx('الحالة', 'Status') }}</th>
+                <th class="center">{{ tx('الإجراءات', 'Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="variant in variants" :key="variant.id" class="data-row variant-row" :class="{ selected: String(variant.id) === String(selectedId), dim: !variant.active }" data-testid="variant-row" :data-id="variant.id">
+                <td>
+                  <span class="variant-label">{{ variantName(variant) }}</span>
+                  <span v-if="hasMany && variant.isMain" class="main-tag">{{ tx('الأساسي', 'Main') }}</span>
+                </td>
+                <td class="muted" dir="ltr">#{{ variant.id }}</td>
+                <td><RiyalAmount :value="variant.price" /></td>
+                <td class="center">
+                  <b data-testid="variant-stock">{{ variant.stock }}</b>
+                  <span class="stock-bar mini"><span :class="stockStatus(variant.stock)" :style="{ width: stockBarPercent(variant.stock) + '%' }"></span></span>
+                </td>
+                <td class="center"><span class="status-pill" :class="stockStatus(variant.stock)">{{ stockStatusLabel(stockStatus(variant.stock), locale) }}</span></td>
+                <td class="center">
+                  <div class="row-actions">
+                    <button type="button" class="icon-action view" :class="{ on: String(variant.id) === String(selectedId) }" :title="tx('سجل الحركة', 'Movement history')" data-testid="variant-view" @click="selectVariant(variant)">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button type="button" class="icon-action" :title="tx('إضافة مخزون', 'Add stock')" data-testid="variant-add" @click="openAdjust(variant, 'add')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                    <button type="button" class="icon-action" :disabled="!(variant.stock > 0)" :title="variant.stock > 0 ? tx('خصم مخزون', 'Remove stock') : tx('لا يوجد مخزون للخصم', 'Nothing to remove')" data-testid="variant-remove" @click="openAdjust(variant, 'remove')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="history-card" data-testid="history-card">
         <div class="history-head">
           <h2>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
-            {{ tx('سجل حركة المخزون', 'Stock movement history') }}
+            {{ tx('سجل حركة المخزون', 'Stock movement history') }}<template v-if="hasMany && selectedVariant"> — {{ variantName(selectedVariant) }}</template>
             <span v-if="report" class="count" data-testid="detail-count">{{ report.overview.transactions }}</span>
           </h2>
           <div class="history-filters">
@@ -266,6 +343,19 @@ onMounted(() => { loadProduct(); loadHistory(); });
 .pos { color: #15803d; }
 .neg { color: #b91c1c; }
 
+.variants-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; }
+.variants-card .small { font-size: 0.75rem; }
+.variant-row.selected td { background: #fbf3f7; }
+.variant-row.selected td:first-child { box-shadow: inset -3px 0 0 #660033; }
+[dir='ltr'] .variant-row.selected td:first-child { box-shadow: inset 3px 0 0 #660033; }
+.variant-label { font-weight: 600; }
+.main-tag { margin-inline-start: 0.45rem; font-size: 0.68rem; font-weight: 800; color: #660033; background: rgba(102, 0, 51, 0.1); border-radius: 999px; padding: 0.1rem 0.5rem; }
+.stock-bar.mini { display: block; width: 64px; margin: 0.3rem auto 0; }
+.row-actions { display: inline-flex; gap: 0.3rem; }
+.icon-action { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #660033; cursor: pointer; }
+.icon-action:hover:not(:disabled) { background: #f9fafb; border-color: #660033; }
+.icon-action:disabled { opacity: 0.4; cursor: not-allowed; }
+.icon-action.view.on { background: #660033; border-color: #660033; color: #fff; }
 .history-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden; }
 .history-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; padding: 0.9rem 1.1rem; border-bottom: 1px solid #e5e7eb; background: #fafafa; }
 .history-head h2 { margin: 0; font-size: 0.95rem; font-weight: 800; color: #111827; display: flex; align-items: center; gap: 0.45rem; }
