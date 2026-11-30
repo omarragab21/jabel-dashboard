@@ -50,6 +50,7 @@
           <span class="tab-icon" aria-hidden="true">
             <svg v-if="tab.key === 'orders'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <svg v-else-if="tab.key === 'addresses'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <svg v-else-if="tab.key === 'wishlist'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
             <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </span>
           <span>{{ tab.label }}</span>
@@ -113,6 +114,33 @@
         <div v-else class="table-card"><p class="empty-text">{{ tx('لا توجد عناوين شحن لهذا العميل.', 'This customer has no shipping addresses.') }}</p></div>
       </div>
 
+      <!-- المفضلة -->
+      <div v-else-if="activeTab === 'wishlist'" class="table-card" data-testid="panel-wishlist">
+        <table v-if="wishlist && wishlist.length" class="data-table" data-col-key="customer-wishlist">
+          <thead>
+            <tr>
+              <th class="text-start">{{ tx('المنتج', 'Product') }}</th>
+              <th>{{ tx('السعر', 'Price') }}</th>
+              <th>{{ tx('تاريخ الإضافة', 'Added on') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in wishlist" :key="item.id">
+              <td class="text-start">
+                <span class="wish-product">
+                  <img v-if="item.image" :src="item.image" :alt="item.productName" class="wish-thumb" />
+                  <span>{{ item.productName || '—' }}</span>
+                </span>
+              </td>
+              <td><bdi dir="ltr">{{ formatPrice(item.price) }} {{ cur }}</bdi></td>
+              <td><bdi dir="ltr">{{ item.date || '—' }}</bdi></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else-if="wishlist" class="empty-text">{{ tx('لا توجد منتجات في مفضلة هذا العميل.', 'This customer has no favourites.') }}</p>
+        <p v-else class="empty-text" data-testid="wishlist-unavailable">{{ tx('بيانات المفضلة غير متاحة من الخادم بعد: لا يوجد مسار في الواجهة البرمجية يعيد مفضلة العميل لمدير النظام.', 'Favourites are not available from the server yet: the API has no route that returns a customer\'s favourites to the admin.') }}</p>
+      </div>
+
       <!-- التقييمات -->
       <div v-else class="table-card" data-testid="panel-reviews">
         <div v-if="reviews.length" class="col-toolbar"><ColumnPicker table-key="customer-reviews" /></div>
@@ -152,7 +180,7 @@ import { useRoute } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
 import adminManagementService from '../application/adminManagementService';
 import adminOrderService from '../application/adminOrderService';
-import { customerAddresses, customerOrders, customerReviews, customerStats } from '../domain/customers/customerProfile';
+import { customerAddresses, customerOrders, customerReviews, customerStats, customerWishlist } from '../domain/customers/customerProfile';
 
 const { tx } = useAdminText();
 const { cur } = useCurrencyLabel();
@@ -170,11 +198,13 @@ const formatPrice = (value) => Number(value || 0).toLocaleString('en-US', { mini
 const orders = computed(() => (customer.value ? customerOrders(customer.value, allOrders.value) : []));
 const addresses = computed(() => (customer.value ? customerAddresses(customer.value) : []));
 const reviews = computed(() => (customer.value ? customerReviews(customer.value, allReviews.value) : []));
+const wishlist = computed(() => (customer.value ? customerWishlist(customer.value) : null));
 const stats = computed(() => customerStats(customer.value || {}, orders.value, addresses.value));
 
 const tabs = computed(() => [
   { key: 'orders', label: tx('سجل الطلبات', 'Order history'), count: orders.value.length },
   { key: 'addresses', label: tx('عناوين الشحن', 'Shipping addresses'), count: addresses.value.length },
+  { key: 'wishlist', label: tx('المفضلة', 'Favourites'), count: wishlist.value ? wishlist.value.length : 0 },
   { key: 'reviews', label: tx('التقييمات', 'Reviews'), count: reviews.value.length },
 ]);
 
@@ -229,6 +259,8 @@ watch(() => route.params.id, (id) => { if (id) { activeTab.value = 'orders'; loa
 .tab-btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.75rem 1rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; font-size: 0.88rem; font-weight: 600; color: #6b7280; cursor: pointer; }
 .tab-btn.active { color: #660033; border-bottom-color: #660033; }
 .tab-icon { display: inline-flex; }
+.wish-product { display: inline-flex; align-items: center; gap: 0.6rem; }
+.wish-thumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: #f3f4f6; }
 .tab-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; }
 .tab-btn.active .tab-count { background: #fdf2f8; color: #660033; }
 
