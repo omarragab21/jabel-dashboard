@@ -89,6 +89,22 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
     };
   };
 
+  // The API keeps the chosen variant as plain text on the item ("Pack Size: 30 ml, Colour: Black") and as
+  // `variant_details`; read whichever is there so the admin sees which variant to pack.
+  const variantDetails = Array.isArray(orderItem?.variant_details) ? orderItem.variant_details : [];
+  const text = typeof orderItem?.description === 'string' ? orderItem.description.trim() : '';
+  const fromText = text && text !== '-'
+    ? text.split(', ').map((part) => {
+      const at = part.indexOf(': ');
+      return at > 0 ? { id: 0, group: part.slice(0, at), name: part.slice(at + 2), hex: null } : { id: 0, group: '', name: part, hex: null };
+    }).filter((option) => option.name)
+    : [];
+  const fromDetails = variantDetails
+    .map((detail) => ({ id: Number(detail?.id) || 0, group: String(detail?.attribute_name ?? ''), name: String(detail?.option_name ?? ''), hex: /^#[0-9a-f]{3,8}$/i.test(String(detail?.value_code ?? '')) ? detail.value_code : null }))
+    .filter((option) => option.name);
+  const flat = fromDetails.length ? fromDetails : fromText;
+  if (flat.length) return [{ quantity: Math.max(1, Math.floor(Number(orderItem?.quantity) || 1)), options: flat }];
+
   const described = orderItem?.description?.choices;
   if (Array.isArray(described)) {
     return described

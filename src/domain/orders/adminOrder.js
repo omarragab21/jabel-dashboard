@@ -182,7 +182,7 @@ export const toOrder = (raw) => {
     rawNotes: order.notes ?? '',
     // The API has no cancellation field, so the reason also lives in the notes.
     cancellationReason: firstFilled(order[CANCEL_REASON_FIELD], order.cancel_reason, order.cancelled_reason, parseCancelReason(order.notes)),
-    hasChosenOptions: optionEntries.length > 0 || items.some((item) => Array.isArray(item?.description?.choices) && item.description.choices.length > 0),
+    hasChosenOptions: optionEntries.length > 0 || items.some((item) => (Array.isArray(item?.description?.choices) && item.description.choices.length > 0) || (Array.isArray(item?.variant_details) && item.variant_details.length > 0) || (typeof item?.description === 'string' && item.description.trim() !== '' && item.description.trim() !== '-')),
     products: Array.isArray(order.items)
       ? order.items.map((item) => ({ ...toOrderProduct(item), choices: orderItemChoices(item, optionEntries) }))
       : [],

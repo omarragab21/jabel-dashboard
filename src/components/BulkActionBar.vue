@@ -102,7 +102,8 @@ const tableRows = () => {
   for (const id of props.bulk.selectedIds) {
     const tr = table.querySelector(`:scope > tbody > tr[data-bulk-id="${CSS.escape(String(id))}"]`);
     if (!tr) continue;
-    out.push(columns.map(({ index }) => tr.children[index]?.innerText ?? ''));
+    // A cell drawn with icons only (star ratings) names its text in data-export.
+    out.push(columns.map(({ index }) => tr.children[index]?.dataset?.export ?? tr.children[index]?.innerText ?? ''));
   }
   return out;
 };
