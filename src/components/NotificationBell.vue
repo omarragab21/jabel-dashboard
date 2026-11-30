@@ -1,4 +1,5 @@
 <script setup>
+import { useAdminAccess } from '../composables/useAdminAccess';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
@@ -96,10 +97,12 @@ const addAlert = (alert) => {
   writeInbox();
 };
 
+const adminAccess = useAdminAccess();
 let polling = false;
 // New orders show up in the bell (and as a system notification when allowed) within 30 seconds.
 const checkOrders = async () => {
-  if (polling) return;
+  // The orders API refuses administrators without the orders key, so there is nothing to watch for them.
+  if (polling || !adminAccess.canView('/admin/orders')) return;
   polling = true;
   try {
     const response = await tijaraAdminApi.listOrders({ page: 1 });

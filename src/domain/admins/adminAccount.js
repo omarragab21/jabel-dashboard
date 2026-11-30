@@ -123,6 +123,8 @@ const SERVER_MESSAGES = [
   [/confirmation does not match/i, 'تأكيد كلمة المرور غير مطابق', 'The password confirmation does not match'],
   [/selected role is invalid/i, 'هذه الصلاحية غير مدعومة من الخادم', 'The server does not support this role'],
   [/not have administrative access/i, 'هذا الحساب لا يملك صلاحية دخول لوحة التحكم', 'This account has no dashboard access'],
+  [/no permission named/i, 'الخادم لا يستطيع تعيين هذه الصلاحيات حالياً، تواصل مع فريق الباك إند', 'The server cannot assign these permissions right now; contact the backend team'],
+  [/read-only access/i, 'هذا الحساب يملك صلاحية العرض فقط', 'This account has view-only access'],
   [/valid email/i, 'البريد الإلكتروني غير صالح', 'The email is not valid'],
 ];
 

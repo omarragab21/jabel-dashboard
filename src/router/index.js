@@ -6,6 +6,8 @@ import { trackPageView } from '../utils/metaPixel.js';
 import { setRouter } from '../config/axios.js';
 import { hasValidAdminSession } from '../utils/adminSecurity.js';
 import { editorRoutes } from '../composables/useEditorRoute.js';
+import { ensureAdminAccess } from '../composables/useAdminAccess.js';
+import { canOpenPath, firstAllowedPath } from '../domain/admins/access.js';
 
 const routes = [
   { path: '/', redirect: '/admin/dashboard' },
@@ -115,12 +117,22 @@ const router = createRouter({
 setRouter(router);
 if (import.meta.env?.DEV && typeof window !== 'undefined') window.__appRouter = router;
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to) => {
   const isAdminAuthenticated = hasValidAdminSession();
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
-  if (requiresAuth && !isAdminAuthenticated) next('/admin/login');
-  else if (to.name === 'Login' && isAdminAuthenticated) next('/admin/dashboard');
-  else next();
+  if (requiresAuth && !isAdminAuthenticated) return '/admin/login';
+  if (to.name === 'Login' && isAdminAuthenticated) {
+    return firstAllowedPath(await ensureAdminAccess());
+  }
+  if (requiresAuth) {
+    // Only the pages the API reports for this administrator open; anything else goes to their first allowed page.
+    const access = await ensureAdminAccess();
+    if (!canOpenPath(access, to.path)) {
+      const home = firstAllowedPath(access);
+      return home === to.path ? true : home;
+    }
+  }
+  return true;
 });
 
 router.afterEach((to) => {

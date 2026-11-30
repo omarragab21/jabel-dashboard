@@ -216,9 +216,13 @@ export const validateAdjustment = ({ mode = 'add', quantity = '', reason = '', n
   return errors;
 };
 
-export const toAdjustPayload = ({ mode = 'add', quantity, reason = '', notes = '' } = {}) => {
+export const toAdjustPayload = ({ mode = 'add', quantity, type = 'adjustment', reason = '', notes = '' } = {}) => {
   const amount = Math.abs(parseInt(quantity, 10));
-  const payload = { quantity: mode === 'remove' ? -amount : amount, reason: cleanText(reason) };
+  const payload = {
+    quantity: mode === 'remove' ? -amount : amount,
+    type: cleanText(type) || 'adjustment',
+    reason: cleanText(reason),
+  };
   if (cleanText(notes)) payload.notes = cleanText(notes);
   return payload;
 };

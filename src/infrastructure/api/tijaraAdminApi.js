@@ -68,7 +68,8 @@ const formHeaders = { headers: { 'Content-Type': 'multipart/form-data' } };
 export const tijaraAdminApi = {
   listUsers: (params = {}) => api.get('/v1/dashboard/users', { params }),
   createUser: (payload, image) => api.post('/v1/dashboard/users', multipart(payload, { image_file: image }), formHeaders),
-  updateUser: (id, payload, image) => api.put(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`, multipart(payload, { image_file: image }), formHeaders),
+  // PHP does not read a multipart PUT body, so an update is a POST with Laravel's `_method=PUT` override.
+  updateUser: (id, payload, image) => api.post(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
   getUser: (id) => api.get(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`),
   deleteUser: (id) => api.delete(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`),
   getProfile: () => api.get('/v1/dashboard/profile'),
@@ -87,7 +88,8 @@ export const tijaraAdminApi = {
 
   listProducts: (params = {}) => api.get('/v1/dashboard/products', { params }),
   createProduct: (payload, files = []) => api.post('/v1/dashboard/products', multipart(payload, { images: files }), formHeaders),
-  updateProduct: (id, payload, files = []) => api.put(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`, multipart(withClearedPoints(payload), { images: files }), formHeaders),
+  // PHP does not read a multipart PUT body, so an update is a POST with Laravel's `_method=PUT` override.
+  updateProduct: (id, payload, files = []) => api.post(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`, multipart({ ...withClearedPoints(payload), _method: 'PUT' }, { images: files }), formHeaders),
   getProduct: (id) => api.get(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`),
   deleteProduct: (id) => api.delete(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`),
   // One request for many products: action = delete | activate | deactivate | toggle_status | feature | unfeature | change_category
@@ -101,7 +103,7 @@ export const tijaraAdminApi = {
   createVariant: (productId, payload, files = []) => api.post(`/v1/dashboard/products/${encodePathSegment(productId, 'product id')}/variants`, variantForm(payload, files), formHeaders),
   updateVariant: (productId, variantId, payload, files = []) => api.post(`/v1/dashboard/products/${encodePathSegment(productId, 'product id')}/variants/${encodePathSegment(variantId, 'variant id')}`, variantForm({ ...payload, _method: 'PUT' }, files), formHeaders),
   deleteVariant: (productId, variantId) => api.delete(`/v1/dashboard/products/${encodePathSegment(productId, 'product id')}/variants/${encodePathSegment(variantId, 'variant id')}`),
-  adjustStock: (id, payload) => api.post(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}/adjust-stock`, multipart(payload), formHeaders),
+  adjustStock: (id, payload) => api.post(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}/adjust-stock`, payload, json),
   listStockMovements: (params = {}) => api.get('/v1/dashboard/reports/movements', { params }),
   productStockMovements: (id, params = {}) => api.get(`/v1/dashboard/reports/movements/product/${encodePathSegment(id, 'product id')}`, { params }),
 
@@ -138,7 +140,7 @@ export const tijaraAdminApi = {
 
   listOffers: (params = {}) => api.get('/v1/dashboard/offers', { params }),
   createOffer: (payload, image) => api.post('/v1/dashboard/offers', multipart(payload, { image_file: image }), formHeaders),
-  updateOffer: (id, payload, image) => api.put(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`, multipart(payload, { image_file: image }), formHeaders),
+  updateOffer: (id, payload, image) => api.post(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
   getOffer: (id) => api.get(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`),
   deleteOffer: (id) => api.delete(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`),
 
@@ -173,7 +175,7 @@ export const tijaraAdminApi = {
 
   listSliders: (params = {}) => api.get('/v1/dashboard/sliders', { params }),
   createSlider: (payload, image) => api.post('/v1/dashboard/sliders', multipart(payload, { image_file: image }), formHeaders),
-  updateSlider: (id, payload, image) => api.put(`/v1/dashboard/sliders/${encodePathSegment(id, 'slider id')}`, multipart(payload, { image_file: image }), formHeaders),
+  updateSlider: (id, payload, image) => api.post(`/v1/dashboard/sliders/${encodePathSegment(id, 'slider id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
   getSlider: (id) => api.get(`/v1/dashboard/sliders/${encodePathSegment(id, 'slider id')}`),
   deleteSlider: (id) => api.delete(`/v1/dashboard/sliders/${encodePathSegment(id, 'slider id')}`),
 

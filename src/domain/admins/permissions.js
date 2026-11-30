@@ -1,116 +1,88 @@
-// إدارة الصلاحيات: which dashboard modules an administrator can open and what they can do in each one.
+// إدارة الصلاحيات: which dashboard modules an administrator can open.
 //
-// A permission set is { [moduleKey]: ['read', 'create', 'update', 'delete'] } (only the actions that are allowed;
-// a module with no action is simply absent). It is sent to the API next to `role`, and the sidebar / router will
-// read the same shape later to show or hide each module for the signed-in admin.
+// The API (Postman "Permissions" + "Users" folders) models permissions as flat keys, one per module, all of them
+// "view" keys: GET /v1/dashboard/permissions/registry lists the 19 keys and a user stores them as
+// `permissions: ['orders.view', 'products.view']` (multipart: permissions[0]=orders.view ...).
+// A delegated administrator is READ-ONLY on the server, so the only action is `read`: there are no create / update /
+// delete permissions to give. A super admin has everything and is the only account that can change data.
 //
-// Rules the editor keeps:
-//   - `read` is the gate: create / update / delete without `read` make no sense, so ticking one ticks `read`
-//     and clearing `read` clears the rest of that module.
-//   - A module only offers the actions it really has (the dashboard is read-only, a settings page is read + update ...).
+// Inside the editor a permission set stays { [moduleKey]: ['read'] } (the module key is the part of the API key before
+// ".view"); `toPermissionsPayload` turns it into the API's key list and `normalizePermissions` reads the API's list back.
+// The API lists `users.view` as an alias of `customers.view`; the editor offers only the customers module.
 
-export const PERMISSION_ACTIONS = ['read', 'create', 'update', 'delete'];
+export const PERMISSION_ACTIONS = ['read'];
 
 export const ACTION_LABELS = {
-  read: ['عرض', 'Read'],
-  create: ['إضافة', 'Create'],
-  update: ['تعديل', 'Update'],
-  delete: ['حذف', 'Delete'],
+  read: ['عرض', 'View'],
 };
 
-const FULL = PERMISSION_ACTIONS;
 const READ_ONLY = ['read'];
-const READ_UPDATE = ['read', 'update'];
 
-// Same order and grouping as the sidebar. `route` is where the module lives, for the routing step later.
+// Same order and grouping as the sidebar. `route` is where the module lives; `apiKey` is the key the API stores.
 export const PERMISSION_GROUPS = [
   {
     key: 'overview',
     label: ['نظرة عامة', 'Overview'],
     modules: [
-      { key: 'dashboard', route: '/admin/dashboard', label: ['لوحة القيادة', 'Dashboard'], actions: READ_ONLY },
+      { key: 'overview', route: '/admin/dashboard', label: ['لوحة القيادة والإحصائيات', 'Dashboard & statistics'], actions: READ_ONLY },
     ],
   },
   {
     key: 'catalog',
     label: ['الكتالوج والمخزون', 'Catalog & inventory'],
     modules: [
-      { key: 'categories', route: '/admin/categories', label: ['أقسام المنتجات', 'Product categories'], actions: FULL },
-      { key: 'products', route: '/admin/products', label: ['المنتجات', 'Products'], actions: FULL },
-      { key: 'attributes', route: '/admin/attributes', label: ['خصائص المنتجات', 'Product attributes'], actions: FULL },
-      { key: 'inventory', route: '/admin/inventory', label: ['إدارة المخزون', 'Inventory'], actions: FULL },
+      { key: 'categories', route: '/admin/categories', label: ['أقسام المنتجات', 'Product categories'], actions: READ_ONLY },
+      { key: 'products', route: '/admin/products', label: ['المنتجات (والمخزون مع التقارير)', 'Products (and stock with reports)'], actions: READ_ONLY },
+      { key: 'attributes', route: '/admin/attributes', label: ['خصائص المنتجات', 'Product attributes'], actions: READ_ONLY },
     ],
   },
   {
     key: 'sales',
     label: ['المبيعات والعملاء', 'Sales & customers'],
     modules: [
-      { key: 'orders', route: '/admin/orders', label: ['الطلبات', 'Orders'], actions: FULL },
-      { key: 'returns', route: '/admin/returns', label: ['المرتجعات', 'Returns'], actions: FULL },
-      { key: 'reviews', route: '/admin/reviews', label: ['تقييمات المنتجات', 'Product reviews'], actions: FULL },
-      { key: 'customers', route: '/admin/customers', label: ['العملاء', 'Customers'], actions: FULL },
-      { key: 'messages', route: '/admin/messages', label: ['رسائل العملاء', 'Customer messages'], actions: FULL },
+      { key: 'orders', route: '/admin/orders', label: ['الطلبات', 'Orders'], actions: READ_ONLY },
+      { key: 'returns', route: '/admin/returns', label: ['المرتجعات', 'Returns'], actions: READ_ONLY },
+      { key: 'reviews', route: '/admin/reviews', label: ['تقييمات المنتجات', 'Product reviews'], actions: READ_ONLY },
+      { key: 'customers', route: '/admin/customers', label: ['العملاء والمستخدمون', 'Customers & users'], actions: READ_ONLY },
+      { key: 'contacts', route: '/admin/messages', label: ['رسائل العملاء', 'Customer messages'], actions: READ_ONLY },
     ],
   },
   {
     key: 'marketing',
     label: ['التسويق', 'Marketing'],
     modules: [
-      { key: 'discounts', route: '/admin/discounts', label: ['أكواد الخصم', 'Discount codes'], actions: FULL },
-      { key: 'offers', route: '/admin/offers', label: ['إدارة العروض', 'Offers'], actions: FULL },
-      { key: 'sliders', route: '/admin/sliders', label: ['البانرات الرئيسية', 'Homepage Banners'], actions: FULL },
+      { key: 'discount_codes', route: '/admin/discounts', label: ['أكواد الخصم', 'Discount codes'], actions: READ_ONLY },
+      { key: 'discounts', route: '/admin/offers', label: ['إدارة العروض والخصومات', 'Offers & discounts'], actions: READ_ONLY },
+      { key: 'offers', route: '/admin/offers', label: ['الباقات (عروض إضافية)', 'Bundles (extra offers)'], actions: READ_ONLY },
+      { key: 'sliders', route: '/admin/sliders', label: ['البانرات الرئيسية', 'Homepage Banners'], actions: READ_ONLY },
     ],
   },
   {
     key: 'locations',
     label: ['المواقع والفروع', 'Locations & branches'],
     modules: [
-      { key: 'cities', route: '/admin/cities', label: ['المدن', 'Cities'], actions: FULL },
-      { key: 'areas', route: '/admin/areas', label: ['مناطق التوصيل', 'Delivery areas'], actions: FULL },
-      { key: 'branches', route: '/admin/branches', label: ['الفروع', 'Branches'], actions: FULL },
+      { key: 'locations', route: '/admin/cities', label: ['المدن والمناطق والفروع', 'Cities, areas & branches'], actions: READ_ONLY },
     ],
   },
   {
     key: 'finance',
-    label: ['المالية والتكاملات', 'Finance & integrations'],
+    label: ['المالية', 'Finance'],
     modules: [
-      { key: 'financial_reports', route: '/admin/financial-reports', label: ['التقارير المالية', 'Financial reports'], actions: READ_ONLY },
-      { key: 'integrations', route: '/admin/integrations', label: ['التكاملات', 'Integrations'], actions: READ_UPDATE },
-    ],
-  },
-  {
-    key: 'team',
-    label: ['الفريق', 'Team'],
-    modules: [
-      { key: 'admins', route: '/admin/admins', label: ['المسؤولون', 'Administrators'], actions: FULL },
+      { key: 'reports', route: '/admin/financial-reports', label: ['التقارير المالية وحركات المخزون', 'Financial & stock reports'], actions: READ_ONLY },
     ],
   },
   {
     key: 'settings',
     label: ['إعداد الموقع', 'Site setup'],
     modules: [
-      { key: 'settings_general', route: '/admin/settings/general', label: ['بيانات الموقع', 'Site information'], actions: READ_UPDATE },
-      { key: 'settings_homepage', route: '/admin/settings/homepage', label: ['الصفحة الرئيسية', 'Homepage'], actions: READ_UPDATE },
-      { key: 'settings_producttabs', route: '/admin/settings/producttabs', label: ['تفاصيل المنتج', 'Product details'], actions: READ_UPDATE },
-      { key: 'settings_commerce', route: '/admin/settings/commerce', label: ['الأسعار والشحن', 'Prices & shipping'], actions: READ_UPDATE },
-      { key: 'settings_contact', route: '/admin/settings/contact', label: ['التواصل والبريد', 'Contact & email'], actions: READ_UPDATE },
-      { key: 'settings_location', route: '/admin/settings/location', label: ['العنوان وساعات العمل', 'Address & working hours'], actions: READ_UPDATE },
-      { key: 'settings_branding', route: '/admin/settings/branding', label: ['الهوية البصرية', 'Branding'], actions: READ_UPDATE },
-      { key: 'settings_seo', route: '/admin/settings/seo', label: ['تهيئة محركات البحث', 'Search engine optimization'], actions: READ_UPDATE },
-      { key: 'settings_newsbar', route: '/admin/settings/newsbar', label: ['شريط الأخبار', 'News bar'], actions: FULL },
-      { key: 'settings_site_images', route: '/admin/settings/site-images', label: ['صور الموقع', 'Site images'], actions: ['read', 'update', 'delete'] },
-      { key: 'settings_about', route: '/admin/settings/about', label: ['من نحن', 'About us'], actions: READ_UPDATE },
-      { key: 'settings_status', route: '/admin/settings/status', label: ['حالة الموقع', 'Website status'], actions: READ_UPDATE },
-      { key: 'settings_preview', route: '/admin/settings/preview', label: ['معاينة الموقع', 'Site preview'], actions: READ_ONLY },
-      { key: 'settings_privacy', route: '/admin/settings/privacy', label: ['سياسة الخصوصية', 'Privacy policy'], actions: READ_UPDATE },
-      { key: 'settings_terms', route: '/admin/settings/terms', label: ['الشروط والأحكام', 'Terms & conditions'], actions: READ_UPDATE },
-      { key: 'settings_returns', route: '/admin/settings/returns', label: ['سياسة الإرجاع والاستبدال', 'Returns & exchange policy'], actions: READ_UPDATE },
-      { key: 'settings_faq', route: '/admin/settings/faq', label: ['الأسئلة الشائعة', 'FAQ'], actions: READ_UPDATE },
+      { key: 'settings', route: '/admin/settings/general', label: ['إعدادات الموقع', 'Site settings'], actions: READ_ONLY },
+      { key: 'site_images', route: '/admin/settings/site-images', label: ['صور الموقع', 'Site images'], actions: READ_ONLY },
+      { key: 'new_paper_lines', route: '/admin/settings/newsbar', label: ['شريط الأخبار', 'News bar'], actions: READ_ONLY },
     ],
   },
 ];
 
-export const PERMISSION_MODULES = PERMISSION_GROUPS.flatMap((group) => group.modules.map((module) => ({ ...module, group: group.key })));
+export const PERMISSION_MODULES = PERMISSION_GROUPS.flatMap((group) => group.modules.map((module) => ({ ...module, apiKey: `${module.key}.view`, group: group.key })));
 const MODULE_BY_KEY = Object.fromEntries(PERMISSION_MODULES.map((module) => [module.key, module]));
 
 export const moduleLabel = (key, lang = 'ar') => {
@@ -129,29 +101,27 @@ const preset = (spec) => Object.fromEntries(Object.entries(spec).map(([key, acti
 
 export const ROLE_PRESETS = {
   super_admin: allPermissions(),
-  // Everything except managing the team (administrators): that stays with the super admin.
-  admin: Object.fromEntries(Object.entries(allPermissions()).filter(([key]) => key !== 'admins')),
+  // A delegated administrator is read-only on the server, so the default `admin` starts with every module to view.
+  admin: allPermissions(),
   sales_manager: preset({
-    dashboard: 'all', orders: ['read', 'create', 'update'], returns: ['read', 'update'], customers: ['read', 'update'],
-    reviews: ['read', 'update'], messages: ['read', 'update'], products: ['read'], inventory: ['read'],
-    discounts: ['read'], offers: ['read'], financial_reports: 'all',
+    overview: 'all', orders: 'all', returns: 'all', customers: 'all', reviews: 'all', contacts: 'all', products: 'all',
+    discount_codes: 'all', discounts: 'all', reports: 'all',
   }),
   catalog_manager: preset({
-    dashboard: 'all', categories: 'all', products: 'all', attributes: 'all', inventory: ['read', 'update'], reviews: ['read'],
+    overview: 'all', categories: 'all', products: 'all', attributes: 'all', reviews: 'all',
   }),
   inventory_manager: preset({
-    dashboard: 'all', products: ['read'], inventory: 'all', orders: ['read'], returns: ['read', 'update'], branches: ['read'],
+    overview: 'all', products: 'all', orders: 'all', returns: 'all', locations: 'all',
   }),
   marketing_manager: preset({
-    dashboard: 'all', discounts: 'all', offers: 'all', sliders: 'all', customers: ['read'], products: ['read'],
-    settings_homepage: 'all', settings_seo: 'all', settings_newsbar: 'all', settings_site_images: 'all', settings_about: 'all',
+    overview: 'all', discount_codes: 'all', discounts: 'all', offers: 'all', sliders: 'all', customers: 'all', products: 'all',
+    settings: 'all', site_images: 'all', new_paper_lines: 'all',
   }),
   customer_support: preset({
-    dashboard: 'all', orders: ['read', 'update'], returns: ['read', 'update'], customers: ['read'],
-    reviews: ['read', 'update', 'delete'], messages: 'all',
+    overview: 'all', orders: 'all', returns: 'all', customers: 'all', reviews: 'all', contacts: 'all',
   }),
   accountant: preset({
-    dashboard: 'all', financial_reports: 'all', orders: ['read'], returns: ['read'], customers: ['read'],
+    overview: 'all', reports: 'all', orders: 'all', returns: 'all', customers: 'all',
   }),
   custom: {},
 };
@@ -172,7 +142,7 @@ export const ROLE_LABELS = {
 
 export const ROLE_DESCRIPTIONS = {
   super_admin: ['صلاحيات كاملة على كل الأقسام', 'Full access to every module'],
-  admin: ['كل الأقسام ما عدا إدارة المسؤولين', 'Every module except managing administrators'],
+  admin: ['اطلاع على الأقسام المحددة فقط (بدون تعديل)', 'View-only access to the chosen modules'],
   sales_manager: ['الطلبات والمرتجعات والعملاء مع الاطلاع على المنتجات والتقارير', 'Orders, returns and customers, with view access to products and reports'],
   catalog_manager: ['الأقسام والمنتجات والخصائص والمخزون', 'Categories, products, attributes and stock'],
   inventory_manager: ['المخزون مع الاطلاع على المنتجات والطلبات', 'Stock, with view access to products and orders'],
@@ -205,15 +175,19 @@ export function normalizePermissions(value) {
     if (!sets.has(key)) sets.set(key, new Set());
     sets.get(key).add(action);
   };
+  // "orders.view" is the API's key; "orders.read" is the editor's own spelling. `users` is the API's alias of customers.
+  const addKey = (entry) => {
+    const [rawKey, rawAction] = String(entry).split('.');
+    const key = rawKey === 'users' ? 'customers' : rawKey;
+    add(key, rawAction === 'view' ? 'read' : rawAction);
+  };
+  const addAction = (key, action) => add(key === 'users' ? 'customers' : key, action === 'view' ? 'read' : String(action));
   if (Array.isArray(value)) {
-    value.forEach((entry) => {
-      const [key, action] = String(entry).split('.');
-      add(key, action);
-    });
+    value.forEach(addKey);
   } else if (value && typeof value === 'object') {
     Object.entries(value).forEach(([key, actions]) => {
-      if (Array.isArray(actions)) actions.forEach((action) => add(key, String(action)));
-      else if (actions && typeof actions === 'object') Object.entries(actions).forEach(([action, on]) => { if (on === true || on === 1 || on === '1') add(key, action); });
+      if (Array.isArray(actions)) actions.forEach((action) => addAction(key, String(action)));
+      else if (actions && typeof actions === 'object') Object.entries(actions).forEach(([action, on]) => { if (on === true || on === 1 || on === '1') addAction(key, action); });
     });
   }
   const result = {};
@@ -275,5 +249,13 @@ export const countModules = (permissions) => Object.keys(normalizePermissions(pe
 /** Same permission sets? (used to tell whether the admin changed the preset of the chosen role). */
 export const samePermissions = (a, b) => JSON.stringify(normalizePermissions(a)) === JSON.stringify(normalizePermissions(b));
 
-/** What the API receives: { module: [actions] } in a fixed order, super_admin always with everything. */
-export const toPermissionsPayload = (role, permissions) => normalizePermissions(role === 'super_admin' ? allPermissions() : permissions);
+/** The API's key list for a permission set: ['orders.view', ...] in the registry order. */
+export const toPermissionKeys = (permissions) => PERMISSION_MODULES
+  .filter((module) => normalizePermissions(permissions)[module.key]?.includes('read'))
+  .map((module) => module.apiKey);
+
+/**
+ * What the API receives as `permissions`: the list of keys. A super admin has everything on the server, so nothing is
+ * sent for it (the API answers 500 when asked to attach keys that are not registered for the account's guard).
+ */
+export const toPermissionsPayload = (role, permissions) => (role === 'super_admin' ? [] : toPermissionKeys(permissions));
