@@ -1776,15 +1776,29 @@ const getDeleteErrorMessage = (error) => {
 const confirmDelete = async (prod) => {
   const name = locale.value === 'en' ? (prod.name_i18n?.en || prod.name) : (prod.name_i18n?.ar || prod.name);
   const ok = await dialog.confirm(
-    tx(`سيتم حذف المنتج «${name}» نهائيًا.`, `The product "${name}" will be deleted permanently.`),
+    tx(
+      `سيتم حذف المنتج «${name}» نهائيًا. إذا كان مرتبطًا بطلبات سابقة فسيتم تعطيله وإخفاؤه من المتجر بدلاً من حذفه.`,
+      `The product "${name}" will be deleted permanently. If it is linked to existing orders, it will be deactivated and hidden from the store instead.`,
+    ),
     { type: 'error', title: tx('حذف المنتج؟', 'Delete this product?'), confirmText: tx('حذف المنتج', 'Delete product') },
   );
   if (ok) {
     try {
       await adminCatalogService.deleteProduct(prod.id);
-      triggerAlert('تم الحذف بنجاح');
-      fetchProducts();
+      await fetchProducts();
       fetchStats();
+      const stillExists = products.value.some((item) => String(item.id) === String(prod.id));
+      if (stillExists) {
+        await dialog.alert(
+          tx(
+            `المنتج «${name}» مرتبط بطلبات سابقة، لذلك تم تعطيله وإخفاؤه من المتجر بدلاً من حذفه نهائيًا للحفاظ على سجل الطلبات والفواتير.`,
+            `"${name}" is linked to existing orders, so it was deactivated and hidden from the store instead of permanently deleted to preserve order history.`,
+          ),
+          { type: 'warning', title: tx('تم تعطيل المنتج بدلاً من حذفه', 'Product deactivated instead of deleted') },
+        );
+      } else {
+        triggerAlert(tx('تم الحذف بنجاح', 'Product deleted successfully'));
+      }
     } catch (error) {
       triggerAlert(getDeleteErrorMessage(error), 'error');
     }
@@ -1826,7 +1840,10 @@ const bulkActions = computed(() => [
     },
     all: bulkProducts('change_category'), done: refreshAfterBulk, success: (n) => tx(`تم نقل ${n} منتج`, `${n} products moved`) },
   { key: 'delete', label: tx('حذف', 'Delete'), icon: 'trash', tone: 'danger',
-    confirm: (rows) => tx(`سيتم حذف ${rows.length} منتج. الحذف نهائي ولا يمكن التراجع عنه.`, `Delete ${rows.length} products? This cannot be undone.`),
+    confirm: (rows) => tx(
+      `سيتم حذف ${rows.length} منتج نهائيًا. المنتجات المرتبطة بطلبات سابقة سيتم تعطيلها وإخفاؤها من المتجر بدلاً من حذفها.`,
+      `Delete ${rows.length} products? Products linked to existing orders will be deactivated and hidden from the store instead.`,
+    ),
     all: bulkProducts('delete'), done: refreshAfterBulk, success: (n) => tx(`تم حذف ${n} منتج`, `${n} products deleted`) },
 ]);
 
