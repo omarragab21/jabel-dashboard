@@ -646,16 +646,18 @@ const allMenuItems = [
   //   label: 'بوابات الدفع',
   //   icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
   // },
-  {
-    label: 'المواقع',
-    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
-    children: [
-      { route: '/admin/cities', label: 'المدن' },
-      // HIDDEN for now: delivery areas and branches (routes in router/index.js).
-      // { route: '/admin/areas', label: 'مناطق التوصيل' },
-      // { route: '/admin/branches', label: 'الفروع' },
-    ],
-  },
+  // HIDDEN for now (menu entry only): the Locations group. Its routes (/admin/cities, areas, branches) stay in
+  // router/index.js; uncomment this block to bring the menu entry back.
+  // {
+  //   label: 'المواقع',
+  //   icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
+  //   children: [
+  //     { route: '/admin/cities', label: 'المدن' },
+  // HIDDEN for now: delivery areas and branches (routes in router/index.js).
+  // { route: '/admin/areas', label: 'مناطق التوصيل' },
+  // { route: '/admin/branches', label: 'الفروع' },
+  //   ],
+  // },
   /*
   {
     label: 'إدارة مناطق التوصيل',
