@@ -8,6 +8,8 @@ import {
   toAdminUserUpdatePayload,
 } from '../domain/adminManagement';
 import { toContactMessage } from '../domain/contacts/contactMessage';
+import { toWishlistItems } from '../domain/customers/wishlist';
+import { loadWalletPages, toWallet, toTransactionPayload } from '../domain/customers/wallet';
 
 const MAX_PAGES = 50;
 
@@ -40,6 +42,21 @@ export const adminManagementService = {
   updateUser: (id, form, image) => tijaraAdminApi.updateUser(id, toAdminUserUpdatePayload(form), image).then((response) => mapResponse(response, toAdminUser)),
   getUser: (id) => tijaraAdminApi.getUser(id).then((response) => mapResponse(response, toAdminUser)),
   deleteUser: tijaraAdminApi.deleteUser,
+  // Every page of the transaction history, so a customer with more than one page keeps all of it.
+  getUserWallet: (id) => loadWalletPages((params) => tijaraAdminApi.getUserWallet(id, params).then((response) => dataFromResponse(response?.data)), { maxPages: MAX_PAGES }),
+  // Resolves with the saved transaction and the wallet as it is after it.
+  createWalletTransaction: (id, form) => tijaraAdminApi.createWalletTransaction(id, toTransactionPayload(form)).then((response) => {
+    const data = dataFromResponse(response?.data) || {};
+    return { transaction: data.transaction || null, wallet: toWallet(data.wallet) };
+  }),
+  listUserWishlist: async (id, params = {}) => {
+    const rows = [];
+    const first = await tijaraAdminApi.getUserWishlist(id, { ...params, page: 1 });
+    rows.push(...listFromResponse(first.data));
+    const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
+    for (let page = 2; page <= lastPage; page += 1) rows.push(...listFromResponse((await tijaraAdminApi.getUserWishlist(id, { ...params, page })).data));
+    return toWishlistItems(rows);
+  },
   // `role=admin` returns the admin and super_admin accounts together; customers and role-less accounts are left out.
   listAdmins: (params = {}) => mapList(tijaraAdminApi.listUsers, toAdminUser, { role: 'admin', ...params })
     .then((users) => users.filter((user) => ['admin', 'super_admin'].includes(String(user.role).toLowerCase()))),

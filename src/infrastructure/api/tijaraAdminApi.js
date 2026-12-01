@@ -72,6 +72,12 @@ export const tijaraAdminApi = {
   updateUser: (id, payload, image) => api.post(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
   getUser: (id) => api.get(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`),
   deleteUser: (id) => api.delete(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}`),
+  // A customer's wallet (balance, totals, transactions) and the favourites they saved; the admin can only read the
+  // favourites, and can add a manual transaction to the wallet.
+  // The history is paginated: `{ page, per_page }` pick the slice of transactions (the totals are the same on every page).
+  getUserWallet: (id, params = {}) => api.get(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}/wallet`, { params }),
+  createWalletTransaction: (id, payload) => api.post(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}/wallet/transactions`, payload, json),
+  getUserWishlist: (id, params = {}) => api.get(`/v1/dashboard/users/${encodePathSegment(id, 'user id')}/wishlist`, { params }),
   getProfile: () => api.get('/v1/dashboard/profile'),
   updateProfile: (payload) => api.post('/v1/dashboard/profile', payload, json),
   changePassword: (payload) => api.put('/v1/dashboard/profile/password', payload, json),

@@ -50,6 +50,7 @@
           <span class="tab-icon" aria-hidden="true">
             <svg v-if="tab.key === 'orders'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <svg v-else-if="tab.key === 'addresses'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <svg v-else-if="tab.key === 'wallet'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
             <svg v-else-if="tab.key === 'wishlist'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
             <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           </span>
@@ -114,31 +115,114 @@
         <div v-else class="table-card"><p class="empty-text">{{ tx('لا توجد عناوين شحن لهذا العميل.', 'This customer has no shipping addresses.') }}</p></div>
       </div>
 
+      <!-- المحفظة -->
+      <div v-else-if="activeTab === 'wallet'" class="wallet-panel" data-testid="panel-wallet">
+        <div v-if="walletLoading" class="state-box" data-testid="wallet-loading">{{ tx('جاري تحميل المحفظة...', 'Loading the wallet...') }}</div>
+        <div v-else-if="walletError" class="state-box error" data-testid="wallet-error">
+          {{ walletError }}
+          <button type="button" class="retry-btn" data-testid="wallet-retry" @click="loadWallet(true)">{{ tx('إعادة المحاولة', 'Retry') }}</button>
+        </div>
+        <template v-else-if="wallet">
+          <div class="wallet-cards" data-testid="wallet-cards">
+            <div class="wallet-card balance">
+              <span class="stat-label">{{ tx('الرصيد الحالي', 'Current balance') }}</span>
+              <strong class="stat-value" data-testid="wallet-balance"><bdi dir="ltr">{{ formatPrice(wallet.balance) }}</bdi> <small>{{ cur }}</small></strong>
+            </div>
+            <div class="wallet-card">
+              <span class="stat-label">{{ tx('مبالغ مرتجعات معلّقة', 'Pending refunds') }}</span>
+              <strong class="stat-value" data-testid="wallet-pending"><bdi dir="ltr">{{ formatPrice(wallet.pendingRefunds) }}</bdi> <small>{{ cur }}</small></strong>
+            </div>
+            <div class="wallet-card">
+              <span class="stat-label">{{ tx('إجمالي الإيداعات', 'Total deposited') }}</span>
+              <strong class="stat-value" data-testid="wallet-deposited"><bdi dir="ltr">{{ formatPrice(wallet.totalDeposited) }}</bdi> <small>{{ cur }}</small></strong>
+            </div>
+            <div class="wallet-card">
+              <span class="stat-label">{{ tx('إجمالي المصروف', 'Total spent') }}</span>
+              <strong class="stat-value" data-testid="wallet-spent"><bdi dir="ltr">{{ formatPrice(wallet.totalSpent) }}</bdi> <small>{{ cur }}</small></strong>
+            </div>
+            <div class="wallet-card">
+              <span class="stat-label">{{ tx('إجمالي المسترد', 'Total refunded') }}</span>
+              <strong class="stat-value" data-testid="wallet-refunded"><bdi dir="ltr">{{ formatPrice(wallet.totalRefunded) }}</bdi> <small>{{ cur }}</small></strong>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="wallet-head">
+              <h3 class="wallet-title">{{ tx('سجل المعاملات', 'Transaction history') }}</h3>
+              <button type="button" class="add-btn" data-testid="wallet-add" @click="showWalletDialog = true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                {{ tx('إضافة معاملة', 'Add transaction') }}
+              </button>
+            </div>
+            <div v-if="wallet.transactions.length" class="col-toolbar"><ColumnPicker table-key="customer-wallet" /></div>
+            <table v-if="wallet.transactions.length" class="data-table" data-col-key="customer-wallet">
+              <thead>
+                <tr>
+                  <th class="text-start">{{ tx('التاريخ', 'Date') }}</th>
+                  <th>{{ tx('النوع', 'Type') }}</th>
+                  <th>{{ tx('المبلغ', 'Amount') }}</th>
+                  <th>{{ tx('الرصيد قبل', 'Balance before') }}</th>
+                  <th>{{ tx('الرصيد بعد', 'Balance after') }}</th>
+                  <th class="text-start">{{ tx('السبب', 'Reason') }}</th>
+                  <th>{{ tx('بواسطة', 'By') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in wallet.transactions" :key="row.id" data-testid="wallet-row">
+                  <td class="text-start"><bdi dir="ltr">{{ row.date }} {{ row.time }}</bdi></td>
+                  <td><span :class="['type-pill', row.direction]">{{ transactionTypeLabel(row.type, locale) }}</span></td>
+                  <td><span :class="['amount', row.direction]" data-testid="wallet-row-amount"><bdi dir="ltr">{{ row.direction === 'debit' ? '−' : '+' }}{{ formatPrice(row.amount) }}</bdi> {{ cur }}</span></td>
+                  <td><bdi dir="ltr">{{ formatPrice(row.balanceBefore) }}</bdi></td>
+                  <td><bdi dir="ltr">{{ formatPrice(row.balanceAfter) }}</bdi></td>
+                  <td class="text-start comment-cell">{{ row.reason || '—' }}</td>
+                  <td>{{ row.adminName || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="empty-text" data-testid="wallet-empty">{{ tx('لا توجد معاملات على هذه المحفظة بعد.', 'This wallet has no transactions yet.') }}</p>
+          </div>
+        </template>
+        <WalletTransactionDialog :open="showWalletDialog" :customer="customer" :balance="wallet?.balance ?? 0" :currency="cur" @close="showWalletDialog = false" @done="onWalletSaved" />
+      </div>
+
       <!-- المفضلة -->
       <div v-else-if="activeTab === 'wishlist'" class="table-card" data-testid="panel-wishlist">
-        <table v-if="wishlist && wishlist.length" class="data-table" data-col-key="customer-wishlist">
+        <div v-if="wishlistLoading" class="state-box flat" data-testid="wishlist-loading">{{ tx('جاري تحميل المفضلة...', 'Loading favourites...') }}</div>
+        <div v-else-if="wishlistError" class="state-box flat error" data-testid="wishlist-error">
+          {{ wishlistError }}
+          <button type="button" class="retry-btn" data-testid="wishlist-retry" @click="loadWishlist(true)">{{ tx('إعادة المحاولة', 'Retry') }}</button>
+        </div>
+        <div v-else-if="wishlist.length" class="col-toolbar"><ColumnPicker table-key="customer-wishlist" /></div>
+        <table v-if="!wishlistLoading && !wishlistError && wishlist.length" class="data-table" data-col-key="customer-wishlist">
           <thead>
             <tr>
               <th class="text-start">{{ tx('المنتج', 'Product') }}</th>
+              <th>{{ tx('التصنيف', 'Category') }}</th>
               <th>{{ tx('السعر', 'Price') }}</th>
               <th>{{ tx('تاريخ الإضافة', 'Added on') }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in wishlist" :key="item.id">
+            <tr v-for="item in wishlist" :key="item.id" data-testid="wishlist-row">
               <td class="text-start">
                 <span class="wish-product">
                   <img v-if="item.image" :src="item.image" :alt="item.productName" class="wish-thumb" />
-                  <span>{{ item.productName || '—' }}</span>
+                  <span class="wish-name">
+                    {{ item.productName || '—' }}
+                    <small v-if="!item.available" class="wish-off">{{ tx('غير متاح', 'Unavailable') }}</small>
+                  </span>
                 </span>
               </td>
-              <td><bdi dir="ltr">{{ formatPrice(item.price) }} {{ cur }}</bdi></td>
+              <td>{{ item.categoryName || '—' }}</td>
+              <td>
+                <bdi dir="ltr">{{ formatPrice(item.price) }} {{ cur }}</bdi>
+                <del v-if="item.hasDiscount && item.originalPrice > item.price" class="wish-old"><bdi dir="ltr">{{ formatPrice(item.originalPrice) }}</bdi></del>
+              </td>
               <td><bdi dir="ltr">{{ item.date || '—' }}</bdi></td>
             </tr>
           </tbody>
         </table>
-        <p v-else-if="wishlist" class="empty-text">{{ tx('لا توجد منتجات في مفضلة هذا العميل.', 'This customer has no favourites.') }}</p>
-        <p v-else class="empty-text" data-testid="wishlist-unavailable">{{ tx('بيانات المفضلة غير متاحة من الخادم بعد: لا يوجد مسار في الواجهة البرمجية يعيد مفضلة العميل لمدير النظام.', 'Favourites are not available from the server yet: the API has no route that returns a customer\'s favourites to the admin.') }}</p>
+        <p v-if="!wishlistLoading && !wishlistError && !wishlist.length" class="empty-text" data-testid="wishlist-empty">{{ tx('لا توجد منتجات في مفضلة هذا العميل.', 'This customer has no favourites.') }}</p>
       </div>
 
       <!-- التقييمات -->
@@ -174,15 +258,17 @@
 
 <script setup>
 import ColumnPicker from '../components/ColumnPicker.vue';
+import WalletTransactionDialog from '../components/WalletTransactionDialog.vue';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
 import adminManagementService from '../application/adminManagementService';
 import adminOrderService from '../application/adminOrderService';
-import { customerAddresses, customerOrders, customerReviews, customerStats, customerWishlist } from '../domain/customers/customerProfile';
+import { customerAddresses, customerOrders, customerReviews, customerStats } from '../domain/customers/customerProfile';
+import { transactionTypeLabel, walletLoadErrorText } from '../domain/customers/wallet';
 
-const { tx } = useAdminText();
+const { tx, locale } = useAdminText();
 const { cur } = useCurrencyLabel();
 const route = useRoute();
 
@@ -193,18 +279,30 @@ const loading = ref(true);
 const error = ref('');
 const activeTab = ref('orders');
 
+// The wallet and the favourites have their own endpoints: each loads the first time its tab opens (and again on retry),
+// so a failing one never blocks the rest of the page.
+const wallet = ref(null);
+const walletLoading = ref(false);
+const walletError = ref('');
+const walletLoaded = ref(false);
+const showWalletDialog = ref(false);
+const wishlist = ref([]);
+const wishlistLoading = ref(false);
+const wishlistError = ref('');
+const wishlistLoaded = ref(false);
+
 const formatPrice = (value) => Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const orders = computed(() => (customer.value ? customerOrders(customer.value, allOrders.value) : []));
 const addresses = computed(() => (customer.value ? customerAddresses(customer.value) : []));
 const reviews = computed(() => (customer.value ? customerReviews(customer.value, allReviews.value) : []));
-const wishlist = computed(() => (customer.value ? customerWishlist(customer.value) : null));
 const stats = computed(() => customerStats(customer.value || {}, orders.value, addresses.value));
 
 const tabs = computed(() => [
   { key: 'orders', label: tx('سجل الطلبات', 'Order history'), count: orders.value.length },
   { key: 'addresses', label: tx('عناوين الشحن', 'Shipping addresses'), count: addresses.value.length },
-  { key: 'wishlist', label: tx('المفضلة', 'Favourites'), count: wishlist.value ? wishlist.value.length : 0 },
+  { key: 'wallet', label: tx('المحفظة', 'Wallet'), count: wallet.value ? wallet.value.transactionsTotal : 0 },
+  { key: 'wishlist', label: tx('المفضلة', 'Favourites'), count: wishlist.value.length },
   { key: 'reviews', label: tx('التقييمات', 'Reviews'), count: reviews.value.length },
 ]);
 
@@ -230,8 +328,61 @@ const load = async (id) => {
   }
 };
 
+const loadWallet = async (force = false) => {
+  if (!customer.value || (!force && (walletLoaded.value || walletLoading.value))) return;
+  const id = customer.value.id;
+  walletLoading.value = true;
+  walletError.value = '';
+  try {
+    const result = await adminManagementService.getUserWallet(id);
+    if (customer.value?.id !== id) return;
+    wallet.value = result;
+    walletLoaded.value = true;
+  } catch (err) {
+    if (customer.value?.id !== id) return;
+    wallet.value = null;
+    walletError.value = walletLoadErrorText(err, locale.value);
+  } finally {
+    if (customer.value?.id === id) walletLoading.value = false;
+  }
+};
+
+const loadWishlist = async (force = false) => {
+  if (!customer.value || (!force && (wishlistLoaded.value || wishlistLoading.value))) return;
+  const id = customer.value.id;
+  wishlistLoading.value = true;
+  wishlistError.value = '';
+  try {
+    const result = await adminManagementService.listUserWishlist(id);
+    if (customer.value?.id !== id) return;
+    wishlist.value = result;
+    wishlistLoaded.value = true;
+  } catch (err) {
+    if (customer.value?.id !== id) return;
+    wishlist.value = [];
+    wishlistError.value = err.response?.status === 403 ? tx('ليست لديك صلاحية لعرض المفضلة.', 'You do not have permission to view favourites.') : tx('فشل تحميل المفضلة.', 'Failed to load favourites.');
+  } finally {
+    if (customer.value?.id === id) wishlistLoading.value = false;
+  }
+};
+
+// The save answers with the new balance but not the history, so the history is read again from the server.
+const onWalletSaved = () => {
+  showWalletDialog.value = false;
+  loadWallet(true);
+};
+
+const reset = () => {
+  wallet.value = null; walletLoaded.value = false; walletError.value = ''; walletLoading.value = false; showWalletDialog.value = false;
+  wishlist.value = []; wishlistLoaded.value = false; wishlistError.value = ''; wishlistLoading.value = false;
+};
+
+watch(activeTab, (tab) => { if (tab === 'wallet') loadWallet(); else if (tab === 'wishlist') loadWishlist(); });
+// The tab counts show before the tab is opened: load both once the customer is known.
+watch(customer, (user) => { if (user) { loadWallet(); loadWishlist(); } });
+
 onMounted(() => load(route.params.id));
-watch(() => route.params.id, (id) => { if (id) { activeTab.value = 'orders'; load(id); } });
+watch(() => route.params.id, (id) => { if (id) { reset(); activeTab.value = 'orders'; load(id); } });
 </script>
 
 <style scoped>
@@ -261,6 +412,27 @@ watch(() => route.params.id, (id) => { if (id) { activeTab.value = 'orders'; loa
 .tab-icon { display: inline-flex; }
 .wish-product { display: inline-flex; align-items: center; gap: 0.6rem; }
 .wish-thumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: #f3f4f6; }
+.wish-name { display: inline-flex; flex-direction: column; gap: 2px; font-weight: 600; color: #111827; }
+.wish-off { color: #b45309; font-weight: 700; font-size: 0.7rem; }
+.wish-old { margin-inline-start: 0.5rem; color: #9ca3af; font-size: 0.75rem; }
+.state-box.flat { border: none; }
+.retry-btn { display: block; margin: 0.8rem auto 0; padding: 0.45rem 1.1rem; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; color: #374151; font-family: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+.wallet-panel { display: flex; flex-direction: column; gap: 1rem; }
+.wallet-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+.wallet-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.8rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+.wallet-card.balance { background: #fdf2f8; border-color: #e9c5d6; }
+.wallet-card.balance .stat-value { color: #660033; }
+.wallet-card .stat-value { font-size: 1.2rem; }
+.wallet-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid #f3f4f6; }
+.wallet-title { margin: 0; font-size: 0.95rem; font-weight: 800; color: #111827; }
+.add-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; border-radius: 8px; border: none; background: #660033; color: #fff; font-family: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+.add-btn:hover { background: #4d0026; }
+.type-pill { display: inline-block; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+.type-pill.credit { background: #ecfdf5; color: #059669; }
+.type-pill.debit { background: #fef2f2; color: #dc2626; }
+.amount { font-weight: 700; }
+.amount.credit { color: #059669; }
+.amount.debit { color: #dc2626; }
 .tab-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; }
 .tab-btn.active .tab-count { background: #fdf2f8; color: #660033; }
 
@@ -297,9 +469,9 @@ watch(() => route.params.id, (id) => { if (id) { activeTab.value = 'orders'; loa
 .state-box.error { color: #dc2626; }
 .empty-text { margin: 0; padding: 2.5rem 1rem; text-align: center; color: #6b7280; }
 
-@media (max-width: 1024px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1024px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .wallet-cards { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 640px) {
-  .stats-grid, .address-grid { grid-template-columns: 1fr; }
+  .stats-grid, .address-grid, .wallet-cards { grid-template-columns: 1fr; }
   .tabs-bar { overflow-x: auto; }
   .tab-btn { white-space: nowrap; }
 }

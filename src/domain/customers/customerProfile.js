@@ -56,28 +56,6 @@ export const customerReviews = (user = {}, allReviews = []) => list(user.product
   })
   .sort(newestFirst);
 
-// The customer's favourites. `null` means the customer record carries no wishlist at all (the backend does not
-// send one yet), which is different from an empty list.
-export const customerWishlist = (user = {}) => {
-  const raw = user.wishlists ?? user.wishlist ?? user.favorites ?? user.favourites;
-  if (!Array.isArray(raw)) return null;
-  return raw
-    .map((entry) => {
-      const product = entry?.product || entry || {};
-      const image = product.images?.find((i) => i.is_primary)?.image_url || product.images?.[0]?.image_url || product.image_url || '';
-      return {
-        id: entry?.id ?? product.id,
-        productId: product.id ?? entry?.product_id ?? null,
-        productName: product.name || '',
-        price: money(product.final_price ?? product.price),
-        image,
-        date: day(entry?.created_at),
-        createdAt: entry?.created_at || '',
-      };
-    })
-    .sort(newestFirst);
-};
-
 // Cancelled orders are not money the customer spent.
 export const customerStats = (user = {}, orders = customerOrders(user), addresses = customerAddresses(user)) => ({
   ordersCount: orders.length,
