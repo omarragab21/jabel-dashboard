@@ -139,7 +139,7 @@
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
                     </button>
                     <template v-if="ret.status === 'pending'">
-                      <button class="icon-btn approve" type="button" :title="tx('قبول', 'Approve')" :aria-label="tx('قبول', 'Approve')" @click="handleApprove(ret.id)">
+                      <button class="icon-btn approve" type="button" :title="tx('قبول', 'Approve')" :aria-label="tx('قبول', 'Approve')" @click="openApproveModal(ret.id)">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
                       </button>
                       <button class="icon-btn reject" type="button" :title="tx('رفض', 'Reject')" :aria-label="tx('رفض', 'Reject')" @click="openRejectModal(ret.id)">
@@ -169,6 +169,7 @@
     </section>
 
     <ReturnRejectModal v-model="showRejectModal" :busy="rejecting" @confirm="handleReject" />
+    <ReturnRejectModal v-model="showApproveModal" mode="approve" :busy="rejecting" @confirm="handleApprove" />
   </div>
 </template>
 
@@ -197,6 +198,7 @@ const returns = ref([]);
 const loading = ref(false);
 const error = ref('');
 const showRejectModal = ref(false);
+const showApproveModal = ref(false);
 const rejecting = ref(false);
 const selectedReturnId = ref(null);
 const searchQuery = ref('');
@@ -281,21 +283,26 @@ const fetchReturns = async () => {
   }
 };
 
-const handleApprove = async (id) => {
-  const confirmed = await dialog.confirm('هل أنت متأكد من قبول هذا الطلب؟ سيتم إضافة المبلغ إلى رصيد العميل.', {
-    title: 'قبول طلب الإرجاع',
-    confirmText: 'قبول الطلب',
-  });
-  if (!confirmed) return;
+const openApproveModal = (id) => {
+  selectedReturnId.value = id;
+  showApproveModal.value = true;
+};
 
+const handleApprove = async (note = '') => {
+  rejecting.value = true;
   try {
-    await returnsService.updateStatus(id, {
-      status: 'approved'
+    await returnsService.updateStatus(selectedReturnId.value, {
+      status: 'approved',
+      admin_notes: note,
     });
+    showApproveModal.value = false;
+    selectedReturnId.value = null;
     fetchReturns();
     dialog.alert('تم قبول طلب الإرجاع بنجاح', { type: 'success', title: 'قبول طلب الإرجاع' });
   } catch (err) {
     dialog.alert(apiErrorMessage(err, 'فشل قبول الطلب'), { type: 'error', title: 'قبول طلب الإرجاع' });
+  } finally {
+    rejecting.value = false;
   }
 };
 

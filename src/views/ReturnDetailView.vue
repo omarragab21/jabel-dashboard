@@ -38,7 +38,7 @@
         </div>
 
         <div v-if="ret.status === 'pending'" class="head-actions">
-          <button class="btn-approve" type="button" :disabled="busy" @click="handleApprove">
+          <button class="btn-approve" type="button" :disabled="busy" @click="showApproveModal = true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
             {{ tx('موافقة', 'Approve') }}
           </button>
@@ -74,6 +74,7 @@
                         </div>
                         <div class="product-texts">
                           <span class="product-name">{{ item.name }}</span>
+                          <span v-for="(line, lineIndex) in item.variantLines" :key="lineIndex" class="product-meta">{{ line }}</span>
                           <span v-if="item.condition" class="product-meta">{{ tx('الحالة:', 'Condition:') }} {{ conditionLabel(item.condition) }}</span>
                         </div>
                       </div>
@@ -142,6 +143,7 @@
     </template>
 
     <ReturnRejectModal v-model="showRejectModal" :busy="busy" @confirm="handleReject" />
+    <ReturnRejectModal v-model="showApproveModal" mode="approve" :busy="busy" @confirm="handleApprove" />
   </div>
 </template>
 
@@ -168,6 +170,7 @@ const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
 const showRejectModal = ref(false);
+const showApproveModal = ref(false);
 
 const returnLabel = computed(() => {
   const number = String(ret.value?.returnNumber ?? ret.value?.id ?? '');
@@ -203,6 +206,7 @@ const displayItems = computed(() => {
         key: item.orderItemId || item.id,
         name: itemName(item),
         image: item.productImage,
+        variantLines: item.variantLines || [],
         condition: item.condition && item.condition !== '—' ? item.condition : '',
         quantity,
         unitPrice,
@@ -257,16 +261,11 @@ const fetchReturn = async () => {
   }
 };
 
-const handleApprove = async () => {
-  const confirmed = await dialog.confirm('هل أنت متأكد من قبول هذا الطلب؟ سيتم إضافة المبلغ إلى رصيد العميل.', {
-    title: 'قبول طلب الإرجاع',
-    confirmText: 'قبول الطلب',
-  });
-  if (!confirmed) return;
-
+const handleApprove = async (note = '') => {
   busy.value = true;
   try {
-    await returnsService.updateStatus(ret.value.id, { status: 'approved' });
+    await returnsService.updateStatus(ret.value.id, { status: 'approved', admin_notes: note });
+    showApproveModal.value = false;
     await fetchReturn();
     dialog.alert('تم قبول طلب الإرجاع بنجاح', { type: 'success', title: 'قبول طلب الإرجاع' });
   } catch (err) {

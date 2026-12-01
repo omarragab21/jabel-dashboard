@@ -1,6 +1,7 @@
 import api from '../config/axios';
 import { normalizeImageUrl } from '../domain/orders/adminOrder';
 import { encodePathSegment } from '../utils/adminSecurity';
+import { orderItemChoices } from '../domain/orders/orderOptions';
 
 const unwrapList = (payload) => {
   const body = payload?.data ?? payload;
@@ -63,6 +64,11 @@ export const normalizeReturn = (raw = {}) => ({
   date: first(raw.date, raw.created_at, raw.createdAt),
 });
 
+// "Pack Size: 50 ml، Colour: Black" for the variant that was ordered (from the order item).
+const variantLinesOf = (orderItem) => orderItemChoices(orderItem, [])
+  .map((choice) => choice.options.map((option) => (option.group ? `${option.group}: ${option.name}` : option.name)).join('، '))
+  .filter(Boolean);
+
 const orderCache = new Map();
 
 const fetchOrder = async (orderId) => {
@@ -93,6 +99,7 @@ export const attachOrder = (ret, order) => {
       productImage: first(item.productImage, productImageOf({ product })),
       productNames: item.productNames ?? productNamesOf(product),
       unitPrice: item.unitPrice || Number(first(orderItem?.unit_price, 0)) || 0,
+      variantLines: orderItem ? variantLinesOf(orderItem) : [],
     };
   });
   return {

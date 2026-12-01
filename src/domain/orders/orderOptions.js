@@ -98,6 +98,8 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
       const at = part.indexOf(': ');
       return at > 0 ? { id: 0, group: part.slice(0, at), name: part.slice(at + 2), hex: null } : { id: 0, group: '', name: part, hex: null };
     }).filter((option) => option.name)
+      // An item without options is stored with its own name as the description: that is not a variant.
+      .filter((option) => option.group || ![orderItem.name, orderItem.product_name, orderItem.product?.name].some((name) => name && String(name).trim().toLowerCase() === option.name.trim().toLowerCase()))
     : [];
   const fromDetails = variantDetails
     .map((detail) => ({ id: Number(detail?.id) || 0, group: String(detail?.attribute_name ?? ''), name: String(detail?.option_name ?? ''), hex: /^#[0-9a-f]{3,8}$/i.test(String(detail?.value_code ?? '')) ? detail.value_code : null }))
