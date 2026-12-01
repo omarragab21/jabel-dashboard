@@ -50,8 +50,10 @@ const routes = [
       // discount-codes screen/API as the single Admin destination.
       { path: 'coupons', redirect: '/admin/discounts' },
       ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
-      ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
-      { path: 'promotions', redirect: '/admin/offers' },
+      // HIDDEN for now (offers management): no route, so /admin/offers and /admin/promotions open the not-found page.
+      // The page code is kept; uncomment these two lines and the menu entry in AppLayout to bring it back.
+      // ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
+      // { path: 'promotions', redirect: '/admin/offers' },
       { path: 'payments', name: 'Payments', component: () => import('../views/PaymentsView.vue') },
       // Removed/unfinished pages (collector, driver notifications, bundles, dynamic pages, articles)
       // intentionally have no route: opening them directly falls through to the not-found page.
@@ -61,7 +63,8 @@ const routes = [
       ...editorRoutes('admins', 'Admins', () => import('../views/AdminsView.vue')),
       { path: 'profile', name: 'Profile', component: () => import('../views/ProfileView.vue') },
       ...editorRoutes('sliders', 'Sliders', () => import('../views/SlidersView.vue')),
-      ...editorRoutes('branches', 'Branches', () => import('../views/BranchesView.vue')),
+      // HIDDEN for now (branches): no route, the page code is kept. Uncomment this line and the menu entry to bring it back.
+      // ...editorRoutes('branches', 'Branches', () => import('../views/BranchesView.vue')),
       // DISABLED: /dashboard/topics and /dashboard/permissions/{id} are not in the Postman collection (staging answers 404).
       // Admin permissions are edited on the admin's own page (/v1/dashboard/users). The page code is kept.
       // ...editorRoutes('topics', 'Topics', () => import('../views/TopicsView.vue')),
@@ -72,7 +75,8 @@ const routes = [
       // The page code is kept; uncomment the route to bring it back.
       // ...editorRoutes('countries', 'Countries', () => import('../views/CountriesView.vue')),
       ...editorRoutes('cities', 'Cities', () => import('../views/CitiesView.vue')),
-      ...editorRoutes('areas', 'Areas', () => import('../views/AreasView.vue')),
+      // HIDDEN for now (delivery areas): no route, the page code is kept. Uncomment this line and the menu entry to bring it back.
+      // ...editorRoutes('areas', 'Areas', () => import('../views/AreasView.vue')),
       /* DISABLED until the backend ships this API (staging answers 404 and it is not in the Postman collection).
       The page code is kept; uncomment the route to bring it back.
       ...(() => {

@@ -408,7 +408,7 @@ const menuLabelKeys = {
   'رسائل العملاء': 'admin.nav.messages',
   'المسؤولون': 'admin.nav.admins',
   'الفروع': 'admin.nav.branches',
-  'المواقع والفروع': 'admin.nav.locations',
+  'المواقع': 'admin.nav.locations',
   'مناطق التوصيل': 'admin.nav.areas',
   'سجل النشاطات': 'admin.nav.activity',
   'إدارة الصلاحيات': 'admin.nav.permissions',
@@ -623,11 +623,14 @@ const allMenuItems = [
     label: 'أكواد الخصم',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
   },
+  // HIDDEN for now: offers management (route in router/index.js).
+  /*
   {
     route: '/admin/offers',
     label: 'إدارة العروض',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>`,
   },
+  */
   {
     route: '/admin/sliders',
     label: 'البانرات الرئيسية',
@@ -644,12 +647,13 @@ const allMenuItems = [
   //   icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
   // },
   {
-    label: 'المواقع والفروع',
+    label: 'المواقع',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
     children: [
       { route: '/admin/cities', label: 'المدن' },
-      { route: '/admin/areas', label: 'مناطق التوصيل' },
-      { route: '/admin/branches', label: 'الفروع' },
+      // HIDDEN for now: delivery areas and branches (routes in router/index.js).
+      // { route: '/admin/areas', label: 'مناطق التوصيل' },
+      // { route: '/admin/branches', label: 'الفروع' },
     ],
   },
   /*
