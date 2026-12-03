@@ -147,10 +147,11 @@
                 </div>
               </div>
 
-              <div class="form-group">
+              <!-- Only a percentage discount has a ceiling; a fixed amount is its own maximum. -->
+              <div v-if="form.type === 'percentage'" class="form-group" data-testid="dc-max-discount">
                 <label class="form-label" for="dc-maxd">{{ tx('الحد الأقصى للخصم', 'Maximum discount') }}</label>
                 <div class="input-unit">
-                  <input id="dc-maxd" type="number" step="0.01" min="0" v-model="form.max_discount" class="form-control" :disabled="form.type !== 'percentage'" :title="form.type !== 'percentage' ? tx('يُستخدم مع النسبة المئوية فقط', 'Only used with a percentage discount') : ''" />
+                  <input id="dc-maxd" type="number" step="0.01" min="0" v-model="form.max_discount" class="form-control" />
                   <span class="unit">{{ cur }}</span>
                 </div>
               </div>
@@ -476,7 +477,8 @@ const validateOfferForm = (f) => {
     if (f.type === 'percentage' && value > 100) return 'نسبة الخصم لا يمكن أن تتجاوز 100%';
     if (!f.start_date) return 'تاريخ البدء مطلوب';
     if (f.end_date && f.start_date && f.end_date < f.start_date) return 'تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء';
-    for (const [field, label] of [['min_order_value', 'الحد الأدنى للطلب'], ['max_discount', 'الحد الأقصى للخصم']]) {
+    const limits = [['min_order_value', 'الحد الأدنى للطلب'], ...(f.type === 'percentage' ? [['max_discount', 'الحد الأقصى للخصم']] : [])];
+    for (const [field, label] of limits) {
         if (f[field] !== '' && f[field] != null && Number(f[field]) < 0) return `${label} لا يمكن أن يكون سالباً`;
     }
     if (f.max_uses !== '' && f.max_uses != null && (!Number.isInteger(Number(f.max_uses)) || Number(f.max_uses) < 1)) {

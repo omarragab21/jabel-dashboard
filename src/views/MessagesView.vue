@@ -381,7 +381,7 @@ const bulkActions = computed(() => [
 .stat-icon.unread { background: #fff1f2; color: #e11d48; }
 .stat-icon.read { background: #f0fdf4; color: #16a34a; }
 .stat-val { display: block; font-size: 1.25rem; font-weight: 800; color: #111827; }
-.stat-label { font-size: 0.8rem; color: #6b7280; }
+.stat-label { font-size: 0.8rem; color: #4b5563; }
 
 /* Filters Card */
 .filters-card { background: white; border-radius: 12px; padding: 8px; border: 1px solid #e5e7eb; }

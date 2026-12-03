@@ -2,6 +2,7 @@
 // settings API as `site_preview_url`. The top bar button opens it in a new tab.
 import { ref } from 'vue';
 import { settingsService } from '../services/settingsService';
+import { useAdminAccess } from './useAdminAccess';
 
 export const SITE_PREVIEW_KEY = 'site_preview_url';
 
@@ -23,12 +24,17 @@ export const normalizePreviewUrl = (raw) => {
 };
 
 const load = async () => {
+  const { can } = useAdminAccess();
   try {
-    const rows = await settingsService.getAdminSettings();
+    const rows = can('/admin/settings')
+      ? await settingsService.getAdminSettings()
+      : await settingsService.getSettings();
     const list = Array.isArray(rows) ? rows : (Array.isArray(rows?.data) ? rows.data : []);
-    previewUrl.value = normalizePreviewUrl(list.find((row) => row?.key === SITE_PREVIEW_KEY)?.value);
-  } catch {
-    loaded = null; // try again next time
+    const found = list.find((row) => row?.key === SITE_PREVIEW_KEY)?.value ?? rows?.[SITE_PREVIEW_KEY];
+    previewUrl.value = normalizePreviewUrl(found);
+  } catch (error) {
+    const status = error?.response?.status;
+    if (status !== 401 && status !== 403) loaded = null; // retry transient failures only, never loop on 401/403
     // Without the settings the button sends the admin to the preview settings page.
   }
 };

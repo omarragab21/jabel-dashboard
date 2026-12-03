@@ -477,10 +477,35 @@
         <!-- Outside the product form (a form cannot hold another form): the builder adds attribute values with its own form.
              Same builder for a new product and for editing one (then it starts with the product's saved variants). -->
         <div v-show="currentTab === 'variants'" class="tab-pane build-pane" data-testid="build-pane">
-          <!-- A product without variants is one product: its price and stock are the default variant's own fields. -->
-          <div v-if="!hasVariants && !attributesLoading && !variantsLoading" class="default-variant-card" data-testid="default-variant-card">
-            <h4 class="variant-section-title">{{ tx('السعر والمخزون (المتغير الافتراضي)', 'Price & stock (default variant)') }}</h4>
-            <p class="points-hint">{{ tx('هذا المنتج بلا متغيرات، لذا تُدخَل بياناته هنا. إذا فعّلت خاصية أدناه وحددت قيمها، تحصل كل تركيبة على سعرها ومخزونها.', 'This product has no variants, so its price and stock are set here. Turn on an attribute below and every combination gets its own price and stock.') }}</p>
+          <div v-if="attributesLoading || variantsLoading" class="attributes-state-card">{{ tx('جاري تحميل الخصائص والمتغيرات...', 'Loading attributes and variants...') }}</div>
+          <div v-else-if="attributesLoadError" class="attributes-state-card error">
+            {{ tx('تعذر تحميل الخصائص.', 'Unable to load the attributes.') }}
+            <button type="button" class="attributes-retry-btn" @click.prevent="fetchDependencies">{{ tx('إعادة المحاولة', 'Retry') }}</button>
+          </div>
+          <div v-else-if="variantsLoadError" class="attributes-state-card error">
+            {{ tx('تعذر تحميل متغيرات المنتج.', 'Unable to load the product variants.') }}
+            <button type="button" class="attributes-retry-btn" @click.prevent="loadEditVariants(editingId)">{{ tx('إعادة المحاولة', 'Retry') }}</button>
+          </div>
+          <template v-else>
+          <!-- One switch decides how the product is priced: one price and stock (off), or one price and stock for every
+               combination of attribute values (on). The two never show together. -->
+          <div class="variants-mode-card" :class="{ on: variantsMode }" data-testid="variants-mode">
+            <label class="mode-switch">
+              <input type="checkbox" :checked="variantsMode" :disabled="variantsModeLocked" data-testid="variants-mode-toggle" @change="setVariantsMode($event.target.checked)" />
+              <span class="mode-track" aria-hidden="true"><span class="mode-thumb"></span></span>
+              <span class="mode-label">{{ tx('هذا المنتج له خيارات (مثل اللون أو المقاس)', 'This product has options (such as colour or size)') }}</span>
+            </label>
+            <p class="mode-hint" data-testid="variants-mode-hint">
+              <template v-if="variantsMode">{{ tx('كل تركيبة من قيم الخصائص متغير مستقل بسعره ومخزونه. لا يوجد سعر أو مخزون مشترك للمنتج: اختر الخصائص وقيمها، ثم اكتب السعر والمخزون لكل متغير في الجدول.', 'Every combination of attribute values is a separate variant with its own price and stock. There is no shared product price or stock: pick the attributes and their values, then enter the price and stock of each variant in the table.') }}</template>
+              <template v-else>{{ tx('المنتج يُباع بسعر واحد ومخزون واحد تكتبهما أدناه. فعّل هذا الخيار إذا كان له ألوان أو مقاسات أو غيرها، لتحدد سعر ومخزون كل تركيبة.', 'The product is sold at one price with one stock, entered below. Turn this on if it comes in colours, sizes and so on, to set the price and stock of each combination.') }}</template>
+            </p>
+            <p v-if="variantsModeLocked" class="mode-hint locked" data-testid="variants-mode-locked">{{ tx('المنتج محفوظ بمتغيرات. عدّلها أو احذفها من الجدول أدناه.', 'The product is saved with variants. Change or remove them in the table below.') }}</p>
+          </div>
+
+          <!-- A product without options is one product: its price and stock are the default variant's own fields. -->
+          <div v-if="showBaseFields" class="default-variant-card" data-testid="default-variant-card">
+            <h4 class="variant-section-title">{{ variantsMode ? tx('سعر ومخزون المنتج الحالي', 'Price & stock of the current product') : tx('السعر والمخزون', 'Price & stock') }}</h4>
+            <p v-if="variantsMode" class="points-hint">{{ tx('المنتج محفوظ بدون خيارات، وهذه بياناته الحالية. التركيبات التي تختارها أدناه تُضاف كمتغيرات جديدة بسعرها ومخزونها.', 'The product was saved without options; these are its current figures. The combinations you pick below are added as new variants with their own price and stock.') }}</p>
             <div class="form-row">
               <div class="form-group half-width">
                 <label class="form-label">{{ tx('السعر', 'Price') }} ({{ cur }}) <span class="req">*</span></label>
@@ -493,17 +518,8 @@
               </div>
             </div>
           </div>
-          <div v-if="attributesLoading || variantsLoading" class="attributes-state-card">{{ tx('جاري تحميل الخصائص والمتغيرات...', 'Loading attributes and variants...') }}</div>
-          <div v-else-if="attributesLoadError" class="attributes-state-card error">
-            {{ tx('تعذر تحميل الخصائص.', 'Unable to load the attributes.') }}
-            <button type="button" class="attributes-retry-btn" @click.prevent="fetchDependencies">{{ tx('إعادة المحاولة', 'Retry') }}</button>
-          </div>
-          <div v-else-if="variantsLoadError" class="attributes-state-card error">
-            {{ tx('تعذر تحميل متغيرات المنتج.', 'Unable to load the product variants.') }}
-            <button type="button" class="attributes-retry-btn" @click.prevent="loadEditVariants(editingId)">{{ tx('إعادة المحاولة', 'Retry') }}</button>
-          </div>
           <ProductVariantBuilder
-            v-else
+            v-if="variantsMode"
             v-model="variantState"
             :attributes="apiAttributesList"
             :currency="cur"
@@ -515,6 +531,7 @@
             @notify="triggerAlert"
             @reload-attributes="reloadAttributes"
           />
+          </template>
         </div>
 
         <div class="editor-footer">
@@ -705,8 +722,10 @@ import {
 import { normalizeHexColor } from '../constants/colors';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
+import { useAdminAccess } from '../composables/useAdminAccess';
 
 const { tx, locale } = useAdminText();
+const { can } = useAdminAccess();
 const dialog = useDialog();
 const { cur } = useCurrencyLabel();
 const { cropModal, closeCrop, finishCrop, prepareImage, recropImage } = useImageCrop();
@@ -828,6 +847,7 @@ const stepProblem = (key) => {
     return null;
   }
   if (key === 'variants') {
+    if (missingVariants()) return { message: missingVariantsMessage() };
     const rows = variantState.value.rows;
     if (rows.length) {
       const bad = validateVariantRows(rows);
@@ -895,6 +915,30 @@ const hasVariants = computed(() => {
   if (!rows.length) return false;
   return !isEdit.value || rows.some((row) => String(row.id) === String(editingId.value));
 });
+// "This product has options": on, the price and stock are entered per variant and the product's own fields are hidden.
+const variantsMode = ref(false);
+let stashedVariants = null; // what was built before the switch was turned off, brought back if it is turned on again
+watch(() => variantState.value.groups.length, (count) => { if (count) variantsMode.value = true; });
+// A product saved with variants keeps them: they are changed or removed in the table, not by the switch.
+const variantsModeLocked = computed(() => isEdit.value && variantsMode.value && variantState.value.rows.some((row) => row.existing));
+// Editing a product saved without options: its own price and stock stay, the new combinations are added next to it.
+const showBaseFields = computed(() => !hasVariants.value && (!variantsMode.value || isEdit.value));
+const resetVariantsMode = () => { variantsMode.value = false; stashedVariants = null; };
+const setVariantsMode = (on) => {
+  if (on === variantsMode.value || variantsModeLocked.value) return;
+  variantProblem.value = null;
+  if (on) {
+    variantsMode.value = true;
+    if (stashedVariants) { variantState.value = stashedVariants; stashedVariants = null; }
+    return;
+  }
+  stashedVariants = variantState.value.groups.length ? variantState.value : null;
+  variantState.value = newVariantState();
+  variantsMode.value = false;
+};
+// The switch is on but no value is ticked yet, so there is no variant to save and no product price either.
+const missingVariants = () => variantsMode.value && !isEdit.value && !variantState.value.rows.length;
+const missingVariantsMessage = () => tx('اختر خاصية واحدة على الأقل وحدد قيمها لتظهر المتغيرات، أو أوقف خيار «هذا المنتج له خيارات».', 'Pick at least one attribute and tick its values to create the variants, or turn off “This product has options”.');
 const mainImagePreviews = computed(() => [...(form.value.existing_images || []), ...imagePreviews.value.map((file) => file.preview)].filter(Boolean));
 // The main variant follows the product's status; the other rows have their own switch.
 watch(showFormModal, (open) => {
@@ -902,7 +946,7 @@ watch(showFormModal, (open) => {
   imageMissing.value = false;
   variantProblem.value = null;
   // Editing loads the product's own variants (loadEditVariants); everything else starts empty.
-  if (!isEdit.value) { variantState.value = newVariantState(); variantsLoading.value = false; variantsLoadError.value = false; }
+  if (!isEdit.value) { variantState.value = newVariantState(); resetVariantsMode(); variantsLoading.value = false; variantsLoadError.value = false; }
   // The page opens in place of the list: bring it into view.
   nextTick(() => document.querySelector('.editor-page')?.scrollIntoView({ block: 'start' }));
 });
@@ -1132,29 +1176,36 @@ const fetchStats = async () => {
 };
 
 const fetchDependencies = async () => {
-  attributesLoading.value = true;
+  const canCategories = can('/admin/categories');
+  const canAttributes = can('/admin/attributes');
+  const canSettings = can('/admin/settings');
+  attributesLoading.value = canAttributes;
   attributesLoadError.value = false;
   try {
     const [allCategories, rawAttributes, productTabs] = await Promise.all([
-      adminCatalogService.listCategories(),
-      adminCatalogService.listAttributes(),
-      loadSavedProductTabs().catch(() => savedProductTabs.value),
+      canCategories ? adminCatalogService.listCategories() : Promise.resolve([]),
+      canAttributes ? adminCatalogService.listAttributes() : Promise.resolve([]),
+      canSettings ? loadSavedProductTabs().catch(() => savedProductTabs.value) : Promise.resolve(savedProductTabs.value),
     ]);
     savedProductTabs.value = productTabs;
-    const visibleCategoryList = visibleCategories(allCategories);
-    categories.value = visibleCategoryList.filter(c => !c.parent_id);
-    const allC = visibleCategoryList;
-    categories.value.forEach(c => {
-      c.subchildren = allC.filter(sc => Number(sc.parent_id) === Number(c.id));
-    });
-
-    const normalizedAttributes = normalizeProductAttributes(rawAttributes).filter(a => a.is_active);
-    if (!normalizedAttributes.length) {
-      throw new Error('Product attributes API returned an empty list.');
+    if (canCategories) {
+      const visibleCategoryList = visibleCategories(allCategories);
+      categories.value = visibleCategoryList.filter(c => !c.parent_id);
+      const allC = visibleCategoryList;
+      categories.value.forEach(c => {
+        c.subchildren = allC.filter(sc => Number(sc.parent_id) === Number(c.id));
+      });
     }
-    attributesList.value = normalizedAttributes;
+
+    if (canAttributes) {
+      const normalizedAttributes = normalizeProductAttributes(rawAttributes).filter(a => a.is_active);
+      if (!normalizedAttributes.length) {
+        throw new Error('Product attributes API returned an empty list.');
+      }
+      attributesList.value = normalizedAttributes;
+    }
   } catch (err) {
-    attributesLoadError.value = true;
+    if (canAttributes) attributesLoadError.value = true;
     console.error('Failed to fetch dependencies', err);
   } finally {
     attributesLoading.value = false;
@@ -1163,6 +1214,7 @@ const fetchDependencies = async () => {
 
 // Only the attributes (e.g. after a value was added in the variant builder): the rest of the form stays as it is.
 const reloadAttributes = async () => {
+  if (!can('/admin/attributes')) return;
   try {
     const normalized = normalizeProductAttributes(await adminCatalogService.listAttributes()).filter((attribute) => attribute.is_active);
     if (normalized.length) attributesList.value = normalized;
@@ -1236,6 +1288,7 @@ const loadEditVariants = async (productId) => {
   variantsLoading.value = true;
   variantsLoadError.value = false;
   variantState.value = newVariantState();
+  resetVariantsMode();
   originalVariantIds.value = [];
   try {
     const variants = await adminCatalogService.listVariants(productId);
@@ -1398,7 +1451,7 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
   };
   showFormModal.value = true;
   // A copy starts without variants (only the main product is copied); an edit loads the saved ones.
-  if (duplicate) { variantLoadRun += 1; variantState.value = newVariantState(); variantsLoading.value = false; } else loadEditVariants(prod.id);
+  if (duplicate) { variantLoadRun += 1; variantState.value = newVariantState(); resetVariantsMode(); variantsLoading.value = false; } else loadEditVariants(prod.id);
 };
 
 const openViewModal = (prod) => {
@@ -1619,6 +1672,11 @@ const submitForm = async () => {
     return;
   }
   const variantRows = variantState.value.rows;
+  if (missingVariants()) {
+    currentTab.value = 'variants';
+    triggerAlert(missingVariantsMessage(), 'error');
+    return;
+  }
   if (variantRows.length) {
     const badRow = validateVariantRows(variantRows);
     if (badRow) {
@@ -1962,7 +2020,7 @@ watch(() => route.fullPath, () => {
   background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1.25rem; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.02); flex-direction: row-reverse;
 }
 .stat-info { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
-.stat-label { font-size: 0.75rem; font-weight: 700; color: #6b7280; }
+.stat-label { font-size: 0.75rem; font-weight: 700; color: #4b5563; }
 .stat-value { font-size: 1.5rem; font-weight: 800; color: #1f2937; margin-top: 0.2rem; }
 .stat-icon-wrapper { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .active-icon { background: #f3f4f6; color: #660033; }
@@ -2135,6 +2193,18 @@ watch(() => route.fullPath, () => {
 .color-icon-bg { background: #f3f4f6; color: #660033; }
 .size-icon-bg { background: #eff6ff; color: #2563eb; }
 .other-icon-bg { background: #f3f4f6; color: #660033; }
+.variants-mode-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.9rem 1.1rem; background: #fafafa; margin-bottom: 1rem; }
+.variants-mode-card.on { border-color: #d8b4c8; background: #fdf6f9; }
+.mode-switch { display: inline-flex; align-items: center; gap: 0.65rem; cursor: pointer; font-weight: 800; color: #111827; font-size: 0.92rem; }
+.mode-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode-track { position: relative; width: 42px; height: 24px; border-radius: 999px; background: #d1d5db; transition: background 0.2s; flex-shrink: 0; }
+.mode-thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: inset-inline-start 0.2s; }
+.mode-switch input:checked + .mode-track { background: #660033; }
+.mode-switch input:checked + .mode-track .mode-thumb { inset-inline-start: 21px; }
+.mode-switch input:focus-visible + .mode-track { outline: 2px solid #660033; outline-offset: 2px; }
+.mode-switch input:disabled + .mode-track { opacity: 0.6; cursor: not-allowed; }
+.mode-hint { margin: 0.45rem 0 0; font-size: 0.8rem; line-height: 1.6; color: #4b5563; }
+.mode-hint.locked { color: #92400e; }
 .default-variant-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem 1.1rem; background: #fff; margin-bottom: 1rem; }
 .variant-section-title { font-size: 0.95rem; font-weight: 800; color: #111827; margin: 0 0 0.2rem 0; }
 .variant-section-desc { font-size: 0.75rem; color: #6b7280; margin: 0; }

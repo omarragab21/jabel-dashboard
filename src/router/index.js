@@ -1,7 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import LoginView from '../views/LoginView.vue';
-import AppLayout from '../components/AppLayout.vue';
-import NotFoundView from '../views/NotFoundView.vue';
+// Every screen loads on demand: the login page downloads only its own code, and the admin shell (AppLayout, the
+// sidebar, the notifications, Font Awesome) loads after signing in (QA 2026-12-02: 10 JS + 10 CSS before login).
+const LoginView = () => import('../views/LoginView.vue');
+const AppLayout = () => import('../components/AppLayout.vue');
+const NotFoundView = () => import('../views/NotFoundView.vue');
 import { trackPageView } from '../utils/metaPixel.js';
 import { setRouter } from '../config/axios.js';
 import { hasValidAdminSession } from '../utils/adminSecurity.js';
@@ -48,8 +50,10 @@ const routes = [
       { path: 'customers/:id', name: 'CustomerDetail', component: () => import('../views/CustomerDetailView.vue') },
       // Keep the old URL as a compatibility redirect, but use the Tijara
       // discount-codes screen/API as the single Admin destination.
-      { path: 'coupons', redirect: '/admin/discounts' },
-      ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
+      // HIDDEN for now (discount codes / أكواد الخصم): no route, so /admin/discounts and /admin/coupons open the
+      // not-found page. The page code is kept; uncomment these two lines and the menu entry in AppLayout to bring it back.
+      // { path: 'coupons', redirect: '/admin/discounts' },
+      // ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
       // HIDDEN for now (offers management): no route, so /admin/offers and /admin/promotions open the not-found page.
       // The page code is kept; uncomment these two lines and the menu entry in AppLayout to bring it back.
       // ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
@@ -63,6 +67,10 @@ const routes = [
       ...editorRoutes('admins', 'Admins', () => import('../views/AdminsView.vue')),
       { path: 'profile', name: 'Profile', component: () => import('../views/ProfileView.vue') },
       ...editorRoutes('sliders', 'Sliders', () => import('../views/SlidersView.vue')),
+      // المدونة: posts with a cover and an HTML body (stored in the site settings until /v1/dashboard/blogs exists).
+      // HIDDEN for now: no route, so /admin/blog opens the not-found page. The page code is kept; uncomment this line
+      // and the menu entry in AppLayout to bring it back.
+      // ...editorRoutes('blog', 'Blog', () => import('../views/BlogView.vue')),
       // HIDDEN for now (branches): no route, the page code is kept. Uncomment this line and the menu entry to bring it back.
       // ...editorRoutes('branches', 'Branches', () => import('../views/BranchesView.vue')),
       // DISABLED: /dashboard/topics and /dashboard/permissions/{id} are not in the Postman collection (staging answers 404).
@@ -105,6 +113,12 @@ const routes = [
       { path: 'settings/terms', name: 'Settings-terms', component: () => import('../views/LegalPageView.vue'), meta: { legalPage: 'terms' } },
       { path: 'settings/returns', name: 'Settings-returns', component: () => import('../views/LegalPageView.vue'), meta: { legalPage: 'returns' } },
       { path: 'settings/faq', name: 'Settings-faq', component: () => import('../views/LegalPageView.vue'), meta: { legalPage: 'faq' } },
+      // Short addresses of the legal pages (the website's own paths), so a typed or shared link lands on the editor.
+      { path: 'return-policy', redirect: '/admin/settings/returns' },
+      { path: 'returns-policy', redirect: '/admin/settings/returns' },
+      { path: 'faq', redirect: '/admin/settings/faq' },
+      { path: 'privacy-policy', redirect: '/admin/settings/privacy' },
+      { path: 'terms', redirect: '/admin/settings/terms' },
     ],
   },
   { path: '/:pathMatch(.*)*', name: 'AdminNotFound', component: NotFoundView },

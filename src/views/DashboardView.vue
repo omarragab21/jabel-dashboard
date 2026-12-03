@@ -469,7 +469,7 @@ const fetchAll = async ({ force = false } = {}) => {
 
 // ─── Charts ────────────────────────────────────────────────────────────────────
 const chartColors = () => ({
-  tick: isDark.value ? '#94a3b8' : '#9ca3af',
+  tick: isDark.value ? '#94a3b8' : '#6b7280',
   grid: isDark.value ? '#334155' : '#e5e7eb',
   ring: isDark.value ? '#1e293b' : '#ffffff',
 });
@@ -700,7 +700,8 @@ watch(isDark, () => {
 }
 .stat-label {
   font-size: 0.78rem;
-  color: #6b7280;
+  /* #4b5563: 7.6:1 on white, 6.9:1 on the grey cards (WCAG AA 4.5:1; QA 2026-12-02). */
+  color: #4b5563;
 }
 
 /* ─── Charts ───────────────────────────────────────────────────────────────── */
@@ -745,7 +746,7 @@ watch(isDark, () => {
   border-radius: 6px;
   cursor: pointer;
   background: transparent;
-  color: #6b7280;
+  color: #4b5563;
   font-family: inherit;
 }
 .toggle-btn.active {
@@ -880,7 +881,7 @@ watch(isDark, () => {
 .td-num { font-weight: 500; }
 .td-muted { color: #4b5563; }
 .td-product-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.td-empty { text-align: center !important; color: #9ca3af !important; padding: 2rem !important; }
+.td-empty { text-align: center !important; color: #6b7280 !important; padding: 2rem !important; }
 .order-link { color: #8b2e5a; font-weight: 500; text-decoration: none; }
 .order-link:hover { text-decoration: underline; }
 .rank-num {
@@ -892,7 +893,7 @@ watch(isDark, () => {
   border-radius: 50%;
   font-size: 0.7rem;
   background: #f3f4f6;
-  color: #6b7280;
+  color: #4b5563;
 }
 .amount-with-currency { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
@@ -904,12 +905,12 @@ watch(isDark, () => {
   font-weight: 500;
   white-space: nowrap;
 }
-.status-delivered, .status-completed { background: #f0fdf4; color: #16a34a; }
-.status-paid_confirmed { background: #ecfeff; color: #0891b2; }
+.status-delivered, .status-completed { background: #f0fdf4; color: #15803d; }
+.status-paid_confirmed { background: #ecfeff; color: #0e7490; }
 .status-processing { background: #eef2ff; color: #4f46e5; }
 .status-shipped, .status-in_transit { background: #fdf2f8; color: #8b2e5a; }
 .status-pending { background: #f3f4f6; color: #4b5563; }
-.status-cancelled { background: #fef2f2; color: #dc2626; }
+.status-cancelled { background: #fef2f2; color: #b91c1c; }
 
 /* Inventory alerts */
 .inventory-list { display: flex; flex-direction: column; padding: 0.6rem 0; }
@@ -996,12 +997,12 @@ watch(isDark, () => {
   padding: 0.18rem 0.6rem;
   border-radius: 999px;
 }
-.rs-pending { background: #fff7ed; color: #ea580c; }
-.rs-approved { background: #f0fdf4; color: #16a34a; }
-.rs-rejected { background: #fef2f2; color: #dc2626; }
+.rs-pending { background: #fff7ed; color: #c2410c; }
+.rs-approved { background: #f0fdf4; color: #15803d; }
+.rs-rejected { background: #fef2f2; color: #b91c1c; }
 .rs-refunded, .rs-completed { background: #eef2ff; color: #4f46e5; }
 .return-amt { font-size: 0.82rem; color: #111827; }
-.empty-section { text-align: center; color: #9ca3af; font-size: 0.82rem; padding: 2rem; }
+.empty-section { text-align: center; color: #6b7280; font-size: 0.82rem; padding: 2rem; }
 
 /* ─── Dark mode ────────────────────────────────────────────────────────────── */
 .dark .section-card,

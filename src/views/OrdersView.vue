@@ -714,7 +714,7 @@ const bulkActions = computed(() => []);
 .stat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
 .stat-content { display: flex; flex-direction: column; align-items: flex-start; }
 .stat-value { font-size: 1.6rem; font-weight: 800; color: #111827; margin-bottom: 0.2rem; line-height: 1.2; }
-.stat-label { font-size: 0.8rem; font-weight: 700; color: #6b7280; }
+.stat-label { font-size: 0.8rem; font-weight: 700; color: #4b5563; }
 .stat-icon-wrapper { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .total-icon { background: #f3f4f6; color: #660033; }
 .pending-icon { background: #fffbeb; color: #d97706; }

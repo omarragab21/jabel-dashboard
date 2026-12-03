@@ -329,7 +329,7 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .stat-card { display: flex; flex-direction: column; gap: 0.45rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem 1.2rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
-.stat-label { font-size: 0.76rem; color: #6b7280; }
+.stat-label { font-size: 0.76rem; color: #4b5563; }
 .stat-value { font-size: 1.6rem; font-weight: 800; color: #111827; line-height: 1.2; }
 .stock-bar { width: 100%; height: 6px; border-radius: 999px; background: #e5e7eb; overflow: hidden; display: block; }
 .stock-bar span { display: block; height: 100%; border-radius: 999px; }

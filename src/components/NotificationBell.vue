@@ -42,10 +42,21 @@ const writeInbox = () => {
 };
 inbox.value = readInbox();
 
+// A link only when the dashboard has that page: older notices may point at a hidden page (for example the offers page,
+// /admin/offers), which would open the not-found screen (QA 2026-12-02).
+const pageLink = (link) => {
+  if (!link) return '';
+  try {
+    return router.resolve(link).name === 'AdminNotFound' ? '' : link;
+  } catch {
+    return '';
+  }
+};
+
 // One list: Firestore notifications (link = the dashboard page) and local order alerts, newest first.
 const items = computed(() => [
-  ...feed.value.map((item) => ({ ...item, link: item.adminLink, read: feedRead.value.has(item.id) })),
-  ...inbox.value,
+  ...feed.value.map((item) => ({ ...item, link: pageLink(item.adminLink), read: feedRead.value.has(item.id) })),
+  ...inbox.value.map((item) => ({ ...item, link: pageLink(item.link) })),
 ].sort((a, b) => b.at - a.at));
 
 const unread = computed(() => items.value.filter((item) => !item.read).length);
@@ -76,6 +87,7 @@ const enable = async () => {
 };
 
 const go = (link) => {
+  link = pageLink(link);
   if (!push || !link) return;
   open.value = false;
   router.push(push.safePushLink(link, '/admin/dashboard')).catch(() => {});
@@ -223,6 +235,8 @@ onUnmounted(() => {
 .bell-wrap { position: relative; }
 .notification-btn { background: none; border: none; color: #6b7280; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; transition: all 0.2s; margin-inline-end: 0.5rem; }
 .notification-btn:hover { background: var(--bg-main); color: var(--text-main); }
+/* Phones and tablets: 44 x 44 px touch target (QA 2026-12-02). */
+@media (max-width: 1024px) { .notification-btn { width: 44px; height: 44px; margin-inline-end: 0.15rem; } }
 .notification-count { position: absolute; top: 3px; inset-inline-end: 2px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.62rem; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg-topbar, #fff); }
 .bell-backdrop { position: fixed; inset: 0; z-index: 1400; }
 .bell-panel { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 1401; width: 340px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.14); overflow: hidden; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #111827; }

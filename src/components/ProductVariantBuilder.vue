@@ -317,9 +317,8 @@ const isProblem = (row, field) => props.problem?.key === row.key && props.proble
 
       <div v-if="!rows.length" class="vb-none" data-testid="vb-none">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg>
-        <strong>{{ tx('منتج بدون متغيرات', 'A product without variants') }}</strong>
-        <span v-if="editing">{{ tx('ليس لهذا المنتج متغيرات. سعره ومخزونه في الخانتين أعلاه. إذا فعّلت خاصية وحددت قيمها، تُضاف التركيبات الجديدة كمتغيرات للمنتج.', 'This product has no variants: its price and stock are in the fields above. Turn on an attribute and tick values to add variants to it.') }}</span>
-        <span v-else>{{ tx('سيُحفظ كمنتج واحد بالسعر والمخزون المكتوبين أعلاه. فعّل خاصية أعلاه إذا أردت لونًا أو مقاسًا أو غيرهما.', 'It is saved as one product with the price and stock entered above. Turn on an attribute above for colours, sizes and so on.') }}</span>
+        <strong>{{ tx('لا توجد متغيرات بعد', 'No variants yet') }}</strong>
+        <span>{{ tx('فعّل خاصية في الخطوة 1 وحدد قيمة واحدة على الأقل. كل تركيبة تظهر هنا كمتغير تكتب له سعره ومخزونه.', 'Turn on an attribute in step 1 and tick at least one value. Every combination shows up here as a variant you give its own price and stock.') }}</span>
       </div>
 
       <template v-else>
@@ -332,14 +331,16 @@ const isProblem = (row, field) => props.problem?.key === row.key && props.proble
           <button v-if="hiddenCount > 0" type="button" class="vb-link" @click="restoreRows">{{ editing ? tx(`استرجاع / إضافة ${hiddenCount} تركيبة`, `Restore / add ${hiddenCount} combinations`) : tx(`استرجاع ${hiddenCount} محذوف`, `Restore ${hiddenCount} removed`) }}</button>
         </div>
 
-        <div class="vb-bulk">
+        <!-- A shortcut that fills the table, not a product price: each variant keeps its own value and can still be changed. -->
+        <div class="vb-bulk" data-testid="vb-bulk">
+          <span class="vb-bulk-title">{{ tx('تعبئة سريعة للجدول', 'Quick fill') }}</span>
           <label>
-            <span>{{ tx('سعر للكل', 'Price for all') }} ({{ currency }})</span>
+            <span>{{ tx('نفس السعر لكل المتغيرات', 'Same price for every variant') }} ({{ currency }})</span>
             <input v-model="bulk.price" type="number" min="0" step="0.01" placeholder="0.00" data-testid="vb-bulk-price" @keydown.enter.prevent="applyBulk('price')" />
           </label>
           <button type="button" class="vb-btn" data-testid="vb-bulk-price-apply" @click="applyBulk('price')">{{ tx('تطبيق', 'Apply') }}</button>
           <label>
-            <span>{{ tx('مخزون للكل', 'Stock for all') }}</span>
+            <span>{{ tx('نفس المخزون لكل المتغيرات', 'Same stock for every variant') }}</span>
             <input v-model="bulk.number" type="number" min="0" step="1" placeholder="0" data-testid="vb-bulk-stock" @keydown.enter.prevent="applyBulk('number')" />
           </label>
           <button type="button" class="vb-btn" data-testid="vb-bulk-stock-apply" @click="applyBulk('number')">{{ tx('تطبيق', 'Apply') }}</button>
@@ -474,6 +475,7 @@ const isProblem = (row, field) => props.problem?.key === row.key && props.proble
 .vb-formula-eq { font-weight: 700; }
 .vb-formula-note { color: var(--text-muted, #6b7280); direction: ltr; }
 .vb-bulk { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: var(--table-header-bg, #f9fafb); }
+.vb-bulk-title { flex-basis: 100%; font-size: 0.75rem; font-weight: 800; color: var(--text-main, #111827); }
 .vb-bulk label { display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; font-weight: 700; color: var(--text-muted, #4b5563); }
 .vb-bulk input { width: 120px; padding: 8px 10px; border: 1px solid var(--input-border, #d1d5db); border-radius: 9px; background: var(--input-bg, #fff); color: var(--text-main, #111827); font-family: inherit; }
 .vb-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #e5e7eb); border-radius: 12px; }

@@ -427,8 +427,10 @@ import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
 import { hasText } from '../utils/bilingualText';
 import { sortByOrder, positionChanges, orderPersisted, applyPositions } from '../domain/reorder';
+import { useAdminAccess } from '../composables/useAdminAccess';
 
 const { locale, tx } = useAdminText();
+const { can } = useAdminAccess();
 const { cropModal, closeCrop, finishCrop, prepareImage, recropImage } = useImageCrop();
 const localizedName = (i18nValue, fallback = '') => locale.value === 'en'
   ? (i18nValue?.en || i18nValue?.ar || fallback)
@@ -634,7 +636,9 @@ const fetchCategories = async ({ silent = false, strict = false } = {}) => {
   try {
     const [categoryList, productList] = await Promise.all([
       adminCatalogService.listCategories({ include_inactive: 1, show_all: 1 }),
-      adminCatalogService.listAllProducts({ include_inactive: 1, show_all: 1 }),
+      can('/admin/products')
+        ? adminCatalogService.listAllProducts({ include_inactive: 1, show_all: 1 }).catch(() => [])
+        : Promise.resolve([]),
     ]);
     categories.value = visibleCategories(categoryList);
     allProducts.value = visibleProducts(productList);
@@ -981,7 +985,7 @@ const bulkActions = computed(() => [
 .stat-label {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #6b7280;
+  color: #4b5563;
 }
 .stat-value {
   font-size: 1.5rem;

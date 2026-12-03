@@ -20,6 +20,8 @@ const TYPE_TEXT = {
   withdrawal: ['سحب', 'Withdrawal'],
   adjustment: ['تسوية', 'Adjustment'],
   refund: ['استرداد', 'Refund'],
+  refund_hold: ['استرداد معلّق', 'Pending refund'],
+  refund_release: ['إلغاء استرداد معلّق', 'Released refund'],
   purchase: ['شراء', 'Purchase'],
   payment: ['دفع', 'Payment'],
 };
@@ -30,26 +32,51 @@ export const transactionTypeLabel = (type, lang = 'ar') => {
   return pair ? pair[lang === 'en' ? 1 : 0] : text(type) || '—';
 };
 
-/** Whether a transaction raised or lowered the balance (the balance before and after are the truth, the type is the fallback). */
+// A return refund waits on the wallet first: "refund_hold" (meta.pending_refund) records the amount without touching
+// the balance, then "refund" (meta.settled_from_pending) adds it, or "refund_release" cancels the hold.
+const PENDING_TYPES = ['refund_hold', 'refund_release'];
+const isPendingRow = (raw = {}) => PENDING_TYPES.includes(String(raw.type || '').toLowerCase()) || raw.meta?.pending_refund === true;
+
+/**
+ * Whether a transaction raised or lowered the balance: 'credit' | 'debit' | 'pending'. The balance before and after
+ * are the truth; a pending refund that left the balance as it was is 'pending' (not money the customer can spend);
+ * then the meta, then the type.
+ */
 export const transactionDirection = (raw = {}) => {
   const before = Number(raw.balance_before);
   const after = Number(raw.balance_after);
-  if (Number.isFinite(before) && Number.isFinite(after) && before !== after) return after > before ? 'credit' : 'debit';
+  const known = raw.balance_before != null && raw.balance_after != null && Number.isFinite(before) && Number.isFinite(after);
+  if (known && before !== after) return after > before ? 'credit' : 'debit';
+  if (isPendingRow(raw)) return 'pending';
   const direction = String(raw.meta?.direction || '').toLowerCase();
   if (['add', 'credit'].includes(direction)) return 'credit';
   if (['deduct', 'debit'].includes(direction)) return 'debit';
   return String(raw.type || '').toLowerCase() === 'withdrawal' ? 'debit' : 'credit';
 };
 
+/** 'return' for App\Models\OrderReturn, 'order' for App\Models\Order, '' for anything else. */
+export const walletReferenceType = (value) => {
+  const name = String(value || '').split('\\').pop();
+  if (name === 'OrderReturn') return 'return';
+  if (name === 'Order') return 'order';
+  return '';
+};
+
 export const toWalletTransaction = (raw = {}) => {
   const amount = money(Math.abs(Number(raw.amount) || 0));
   const direction = transactionDirection(raw);
+  const type = String(raw.type || '').toLowerCase();
   return {
     id: raw.id,
-    type: String(raw.type || '').toLowerCase(),
+    type,
     direction,
     amount,
-    signedAmount: direction === 'debit' ? -amount : amount,
+    // A pending refund did not change the balance.
+    signedAmount: direction === 'debit' ? -amount : direction === 'pending' ? 0 : amount,
+    referenceType: walletReferenceType(raw.reference_type),
+    referenceId: raw.reference_id ?? null,
+    isPendingRefund: Boolean(raw.meta?.pending_refund) || type === 'refund_hold',
+    settledFromPending: Boolean(raw.meta?.settled_from_pending),
     balanceBefore: money(raw.balance_before),
     balanceAfter: money(raw.balance_after),
     reason: text(raw.reason),

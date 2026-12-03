@@ -389,9 +389,9 @@ const bulkActions = computed(() => [
 .stat-icon-wrapper.green { background: #ecfdf5; color: #10b981; }
 .stat-icon-wrapper.blue { background: #eff6ff; color: #2563eb; }
 .stat-info { display: flex; flex-direction: column; gap: 0.2rem; }
-.stat-label { font-size: 0.75rem; font-weight: 600; color: #6b7280; }
+.stat-label { font-size: 0.75rem; font-weight: 600; color: #4b5563; }
 .stat-value { font-size: 1.4rem; font-weight: 800; color: #111827; margin: 0; }
-.stat-value small { font-size: 0.8rem; font-weight: 600; color: #9ca3af; margin-right: 2px; }
+.stat-value small { font-size: 0.8rem; font-weight: 600; color: #4b5563; margin-right: 2px; }
 
 /* Filters */
 .filters-row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }

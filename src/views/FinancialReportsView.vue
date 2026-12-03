@@ -480,7 +480,7 @@ watch(isDark, drawBridge);
 .trend-none { color: #9ca3af; font-weight: 400; font-size: 0.7rem; }
 .kpi-label { font-size: 0.85rem; color: #374151; margin-bottom: 0.9rem; }
 .kpi-value { font-size: 1.55rem; font-weight: 600; color: #111827; line-height: 1.2; }
-.kpi-sub { font-size: 0.75rem; color: #9ca3af; margin-top: 0.4rem; }
+.kpi-sub { font-size: 0.75rem; color: #4b5563; margin-top: 0.4rem; }
 .money { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 
 /* ─── Cards ────────────────────────────────────────────────────────────────── */

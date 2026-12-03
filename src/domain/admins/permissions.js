@@ -3,8 +3,9 @@
 // The API (Postman "Permissions" + "Users" folders) models permissions as flat keys, one per module, all of them
 // "view" keys: GET /v1/dashboard/permissions/registry lists the 19 keys and a user stores them as
 // `permissions: ['orders.view', 'products.view']` (multipart: permissions[0]=orders.view ...).
-// A delegated administrator is READ-ONLY on the server, so the only action is `read`: there are no create / update /
-// delete permissions to give. A super admin has everything and is the only account that can change data.
+// There is one key per module and no separate create / update / delete keys: on the server a key gives full control
+// of its module (list, add, edit, delete). So the editor offers one action per module, `read`, shown as "full control".
+// A super admin has everything.
 //
 // Inside the editor a permission set stays { [moduleKey]: ['read'] } (the module key is the part of the API key before
 // ".view"); `toPermissionsPayload` turns it into the API's key list and `normalizePermissions` reads the API's list back.
@@ -13,7 +14,7 @@
 export const PERMISSION_ACTIONS = ['read'];
 
 export const ACTION_LABELS = {
-  read: ['عرض', 'View'],
+  read: ['تحكم كامل (عرض وإضافة وتعديل وحذف)', 'Full control (view, add, edit, delete)'],
 };
 
 const READ_ONLY = ['read'];
@@ -101,8 +102,8 @@ const preset = (spec) => Object.fromEntries(Object.entries(spec).map(([key, acti
 
 export const ROLE_PRESETS = {
   super_admin: allPermissions(),
-  // A delegated administrator is read-only on the server, so the default `admin` starts with every module to view.
-  admin: allPermissions(),
+  // A key is full control of its module, so a new `admin` starts with nothing: the super admin picks each module.
+  admin: {},
   sales_manager: preset({
     overview: 'all', orders: 'all', returns: 'all', customers: 'all', reviews: 'all', contacts: 'all', products: 'all',
     discount_codes: 'all', discounts: 'all', reports: 'all',
@@ -142,7 +143,7 @@ export const ROLE_LABELS = {
 
 export const ROLE_DESCRIPTIONS = {
   super_admin: ['صلاحيات كاملة على كل الأقسام', 'Full access to every module'],
-  admin: ['اطلاع على الأقسام المحددة فقط (بدون تعديل)', 'View-only access to the chosen modules'],
+  admin: ['تحكم كامل في الأقسام المحددة فقط (عرض وإضافة وتعديل وحذف)', 'Full control of the chosen modules only (view, add, edit, delete)'],
   sales_manager: ['الطلبات والمرتجعات والعملاء مع الاطلاع على المنتجات والتقارير', 'Orders, returns and customers, with view access to products and reports'],
   catalog_manager: ['الأقسام والمنتجات والخصائص والمخزون', 'Categories, products, attributes and stock'],
   inventory_manager: ['المخزون مع الاطلاع على المنتجات والطلبات', 'Stock, with view access to products and orders'],

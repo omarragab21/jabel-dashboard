@@ -27,10 +27,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Only third-party libraries get a chunk of their own. Each screen stays in the chunk Rollup makes for its own
+        // lazy import: forcing screens into named chunks (as before) pulled shared code into them, so the login page
+        // preloaded the dashboard, products, orders, blog and admins screens (QA 2026-12-02).
         manualChunks(id) {
           if (id.includes('node_modules/chart.js')) return 'chart-vendor';
-          const match = id.match(/\/src\/views\/([^/]+)\.vue$/);
-          return match ? `admin-${match[1].replace(/View$/, '').toLowerCase()}` : undefined;
+          return undefined;
         },
       },
     },

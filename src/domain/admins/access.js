@@ -13,8 +13,11 @@
 //
 // Rules the server enforces and this file mirrors (the server is the authority; this only decides what to SHOW):
 //   - a super admin sees and does everything;
-//   - any other administrator is "delegated": it sees only the modules whose key it holds, and it is READ-ONLY
-//     (every create / update / delete answers 403 "Delegated administrators have read-only access");
+//   - any other administrator is "delegated": it sees only the modules whose key it holds, and a key gives FULL
+//     CONTROL of its module (list, add, edit, delete). Despite the ".view" name, the stage server (2026-12-02) lets a
+//     delegated admin create and delete with the key alone, and answers 403 without it;
+//   - the administrators page (/admin/admins) is for the super admin only: on the server `customers.view` also opens
+//     PUT /dashboard/users/{id}, which today lets a delegated admin turn itself into a super admin (a backend bug);
 //   - the signed-in admin's own profile and the permissions endpoint need no key.
 
 /** The 19 keys the registry offers (GET /v1/dashboard/permissions/registry). */
@@ -38,12 +41,14 @@ export const ROUTE_PERMISSIONS = [
   ['/admin/returns', ['returns.view']],
   ['/admin/reviews', ['reviews.view']],
   ['/admin/customers', ['customers.view', 'users.view']],
-  ['/admin/admins', ['customers.view', 'users.view']],
+  // No rule for /admin/admins: managing administrators and their permissions is for the super admin only.
   ['/admin/messages', ['contacts.view']],
   ['/admin/discounts', ['discount_codes.view']],
   // The offers page is built on /dashboard/discounts.
   ['/admin/offers', ['discounts.view']],
   ['/admin/sliders', ['sliders.view']],
+  // The blog is stored in the site settings for now (blogService.js), so it needs the settings key.
+  ['/admin/blog', ['settings.view']],
   ['/admin/cities', ['locations.view']],
   ['/admin/areas', ['locations.view']],
   ['/admin/branches', ['locations.view']],
@@ -54,7 +59,7 @@ export const ROUTE_PERMISSIONS = [
   ['/admin/settings', ['settings.view']],
 ];
 
-// Pages with no rule above (for example /admin/payments) are for the super admin only.
+// Pages with no rule above (for example /admin/payments and /admin/admins) are for the super admin only.
 // Pages every signed-in administrator may open.
 const OPEN_PATHS = ['/admin/profile'];
 
@@ -137,17 +142,19 @@ export function canViewPath(access, path) {
   return needed.mode === 'all' ? hasAllPermissions(access, needed.keys) : hasAnyPermission(access, needed.keys);
 }
 
-/** The same check for a writing screen: add / edit pages. Delegated administrators are read-only. */
+/** Is this an add / edit page (<list>/new, <list>/:id/edit)? */
 export const isWritePath = (path) => /\/(new|[^/]+\/edit)$/.test(cleanPath(path));
 
-/** May this administrator create, change or delete anything? Only a super admin: the API refuses everyone else. */
-export const canWrite = (access) => Boolean(access?.isSuperAdmin);
+/**
+ * May this administrator create, change or delete on the module of `path`? A key is full control of its module, so
+ * this is the same as being allowed to open the module. Without a path: only a super admin may change everything.
+ */
+export const canWrite = (access, path) => (path === undefined ? Boolean(access?.isSuperAdmin) : canViewPath(access, path));
 
-/** May this administrator open this exact page, including the add / edit forms? */
+/** May this administrator open this exact page, including the add / edit forms of the modules it holds? */
 export function canOpenPath(access, path) {
   if (!canViewPath(access, path)) return false;
-  // The add / edit pages are only for the account the API lets write: a super admin.
-  return !(isWritePath(path) && !canWrite(access));
+  return !isWritePath(path) || canWrite(access, path);
 }
 
 /** First page of the sidebar this administrator may open (their landing page); the profile when there is none. */

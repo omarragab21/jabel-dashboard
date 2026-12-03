@@ -273,7 +273,8 @@ const savePassword = async () => {
 [dir='rtl'] .ltr-text { text-align: right; }
 .field-error { color: #dc2626; font-size: 0.74rem; font-weight: 600; }
 .server-error { margin: 0; padding: 0.65rem 0.9rem; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 0.82rem; font-weight: 600; }
-.hint { color: #9ca3af; font-size: 0.74rem; }
+/* #6b7280 on white is 4.8:1 (WCAG AA 4.5:1); the old #9ca3af was 2.5:1. */
+.hint { color: #6b7280; font-size: 0.74rem; }
 .locked { position: relative; }
 .locked svg { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 0.9rem; color: #9ca3af; }
 .locked .form-control { padding-left: 2.4rem; padding-right: 2.4rem; }

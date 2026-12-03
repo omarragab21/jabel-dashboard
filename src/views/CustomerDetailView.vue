@@ -170,11 +170,20 @@
               <tbody>
                 <tr v-for="row in wallet.transactions" :key="row.id" data-testid="wallet-row">
                   <td class="text-start"><bdi dir="ltr">{{ row.date }} {{ row.time }}</bdi></td>
-                  <td><span :class="['type-pill', row.direction]">{{ transactionTypeLabel(row.type, locale) }}</span></td>
-                  <td><span :class="['amount', row.direction]" data-testid="wallet-row-amount"><bdi dir="ltr">{{ row.direction === 'debit' ? '−' : '+' }}{{ formatPrice(row.amount) }}</bdi> {{ cur }}</span></td>
+                  <td>
+                    <span :class="['type-pill', row.direction]" data-testid="wallet-row-type">{{ transactionTypeLabel(row.type, locale) }}</span>
+                    <span v-if="row.settledFromPending" class="settled-tag" data-testid="wallet-row-settled" :title="tx('أُضيف للرصيد بعد أن كان استردادًا معلّقًا', 'Added to the balance after being a pending refund')">✓ {{ tx('تمت التسوية', 'Settled') }}</span>
+                  </td>
+                  <td>
+                    <span :class="['amount', row.direction]" data-testid="wallet-row-amount"><bdi dir="ltr">{{ amountSign(row) }}{{ formatPrice(row.amount) }}</bdi> {{ cur }}</span>
+                    <small v-if="row.direction === 'pending'" class="amount-note">{{ tx('لم يُضف للرصيد', 'Not in the balance') }}</small>
+                  </td>
                   <td><bdi dir="ltr">{{ formatPrice(row.balanceBefore) }}</bdi></td>
                   <td><bdi dir="ltr">{{ formatPrice(row.balanceAfter) }}</bdi></td>
-                  <td class="text-start comment-cell">{{ row.reason || '—' }}</td>
+                  <td class="text-start comment-cell">
+                    {{ row.reason || '—' }}
+                    <router-link v-if="row.referenceType === 'return' && row.referenceId" :to="`/admin/returns/${row.referenceId}`" class="ref-link" data-testid="wallet-row-return">{{ tx('عرض المرتجع', 'View return') }} #{{ row.referenceId }}</router-link>
+                  </td>
                   <td>{{ row.adminName || '—' }}</td>
                 </tr>
               </tbody>
@@ -267,8 +276,10 @@ import adminManagementService from '../application/adminManagementService';
 import adminOrderService from '../application/adminOrderService';
 import { customerAddresses, customerOrders, customerReviews, customerStats } from '../domain/customers/customerProfile';
 import { transactionTypeLabel, walletLoadErrorText } from '../domain/customers/wallet';
+import { useAdminAccess } from '../composables/useAdminAccess';
 
 const { tx, locale } = useAdminText();
+const { can } = useAdminAccess();
 const { cur } = useCurrencyLabel();
 const route = useRoute();
 
@@ -279,8 +290,8 @@ const loading = ref(true);
 const error = ref('');
 const activeTab = ref('orders');
 
-// The wallet and the favourites have their own endpoints: each loads the first time its tab opens (and again on retry),
-// so a failing one never blocks the rest of the page.
+// The wallet and the favourites have their own endpoints. They load with the page, at the same time as the customer
+// (no tab has to be opened first), and again on retry; a failing one never blocks the rest of the page.
 const wallet = ref(null);
 const walletLoading = ref(false);
 const walletError = ref('');
@@ -308,14 +319,19 @@ const tabs = computed(() => [
 
 // One request for the customer (orders, addresses and reviews), plus the orders and reviews lists that
 // fill in what the customer record leaves out (each order's items, each review's product).
+const customerId = computed(() => String(route.params.id || ''));
+
 const load = async (id) => {
   loading.value = true;
   error.value = '';
+  // Everything on the page starts at once: the wallet and the favourites only need the id from the address.
+  loadWallet();
+  loadWishlist();
   try {
     const [user, ordersList, reviewsList] = await Promise.all([
       adminManagementService.getUser(id),
-      adminOrderService.listOrders().catch(() => []),
-      adminManagementService.listReviews({}).catch(() => []),
+      can('/admin/orders') ? adminOrderService.listOrders().catch(() => []) : Promise.resolve([]),
+      can('/admin/reviews') ? adminManagementService.listReviews({}).catch(() => []) : Promise.resolve([]),
     ]);
     customer.value = user;
     allOrders.value = ordersList;
@@ -329,44 +345,47 @@ const load = async (id) => {
 };
 
 const loadWallet = async (force = false) => {
-  if (!customer.value || (!force && (walletLoaded.value || walletLoading.value))) return;
-  const id = customer.value.id;
+  const id = customerId.value;
+  if (!id || (!force && (walletLoaded.value || walletLoading.value))) return;
   walletLoading.value = true;
   walletError.value = '';
   try {
     const result = await adminManagementService.getUserWallet(id);
-    if (customer.value?.id !== id) return;
+    if (customerId.value !== id) return;
     wallet.value = result;
     walletLoaded.value = true;
   } catch (err) {
-    if (customer.value?.id !== id) return;
+    if (customerId.value !== id) return;
     wallet.value = null;
     walletError.value = walletLoadErrorText(err, locale.value);
   } finally {
-    if (customer.value?.id === id) walletLoading.value = false;
+    if (customerId.value === id) walletLoading.value = false;
   }
 };
 
 const loadWishlist = async (force = false) => {
-  if (!customer.value || (!force && (wishlistLoaded.value || wishlistLoading.value))) return;
-  const id = customer.value.id;
+  const id = customerId.value;
+  if (!id || (!force && (wishlistLoaded.value || wishlistLoading.value))) return;
   wishlistLoading.value = true;
   wishlistError.value = '';
   try {
     const result = await adminManagementService.listUserWishlist(id);
-    if (customer.value?.id !== id) return;
+    if (customerId.value !== id) return;
     wishlist.value = result;
     wishlistLoaded.value = true;
   } catch (err) {
-    if (customer.value?.id !== id) return;
+    if (customerId.value !== id) return;
     wishlist.value = [];
     wishlistError.value = err.response?.status === 403 ? tx('ليست لديك صلاحية لعرض المفضلة.', 'You do not have permission to view favourites.') : tx('فشل تحميل المفضلة.', 'Failed to load favourites.');
   } finally {
-    if (customer.value?.id === id) wishlistLoading.value = false;
+    if (customerId.value === id) wishlistLoading.value = false;
   }
 };
 
 // The save answers with the new balance but not the history, so the history is read again from the server.
+// A pending refund did not change the balance, so it gets no + / − sign.
+const amountSign = (row) => (row.direction === 'debit' ? '−' : row.direction === 'credit' ? '+' : '');
+
 const onWalletSaved = () => {
   showWalletDialog.value = false;
   loadWallet(true);
@@ -377,9 +396,8 @@ const reset = () => {
   wishlist.value = []; wishlistLoaded.value = false; wishlistError.value = ''; wishlistLoading.value = false;
 };
 
+// Opening the tab tries again only when the first load failed (a running or finished load is not repeated).
 watch(activeTab, (tab) => { if (tab === 'wallet') loadWallet(); else if (tab === 'wishlist') loadWishlist(); });
-// The tab counts show before the tab is opened: load both once the customer is known.
-watch(customer, (user) => { if (user) { loadWallet(); loadWishlist(); } });
 
 onMounted(() => load(route.params.id));
 watch(() => route.params.id, (id) => { if (id) { reset(); activeTab.value = 'orders'; load(id); } });
@@ -402,9 +420,9 @@ watch(() => route.params.id, (id) => { if (id) { reset(); activeTab.value = 'ord
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 .stat-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
-.stat-label { font-size: 0.75rem; color: #6b7280; font-weight: 600; }
+.stat-label { font-size: 0.75rem; color: #4b5563; font-weight: 600; }
 .stat-value { font-size: 1.5rem; font-weight: 700; color: #111827; text-align: left; }
-.stat-value small { font-size: 0.8rem; color: #6b7280; font-weight: 600; }
+.stat-value small { font-size: 0.8rem; color: #4b5563; font-weight: 600; }
 
 .tabs-bar { display: flex; gap: 0.25rem; border-bottom: 1px solid #e5e7eb; }
 .tab-btn { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.75rem 1rem; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; font-size: 0.88rem; font-weight: 600; color: #6b7280; cursor: pointer; }
@@ -433,6 +451,12 @@ watch(() => route.params.id, (id) => { if (id) { reset(); activeTab.value = 'ord
 .amount { font-weight: 700; }
 .amount.credit { color: #059669; }
 .amount.debit { color: #dc2626; }
+.type-pill.pending { background: #fffbeb; color: #b45309; }
+.amount.pending { color: #b45309; }
+.amount-note { display: block; margin-top: 2px; font-size: 0.68rem; font-weight: 600; color: #92400e; }
+.settled-tag { display: inline-block; margin-inline-start: 0.35rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #f3f4f6; color: #4b5563; font-size: 0.66rem; font-weight: 700; white-space: nowrap; }
+.ref-link { display: block; margin-top: 3px; font-size: 0.75rem; font-weight: 700; color: #660033; text-decoration: none; }
+.ref-link:hover { text-decoration: underline; }
 .tab-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; }
 .tab-btn.active .tab-count { background: #fdf2f8; color: #660033; }
 

@@ -542,7 +542,7 @@ const confirmDelete = async (brand) => {
   box-shadow: 0 14px 28px rgba(17, 24, 39, 0.1);
 }
 .stat-info { flex: 1; text-align: right; }
-.stat-label { font-size: 0.75rem; font-weight: 700; color: #6b7280; }
+.stat-label { font-size: 0.75rem; font-weight: 700; color: #4b5563; }
 .stat-value { font-size: 1.5rem; font-weight: 800; color: #1f2937; margin-top: 2px; }
 .stat-icon-wrapper { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .total-icon { background: #f0fdf4; color: #16a34a; }

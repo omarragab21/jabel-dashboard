@@ -178,7 +178,7 @@
           <NotificationBell />
 
           <!-- User Menu -->
-          <div class="user-menu" data-testid="user-menu" @click="userMenuOpen = !userMenuOpen">
+          <div class="user-menu" data-testid="user-menu" role="button" tabindex="0" aria-haspopup="menu" :aria-expanded="userMenuOpen" @click="userMenuOpen = !userMenuOpen" @keydown.enter.self.prevent="userMenuOpen = !userMenuOpen" @keydown.space.self.prevent="userMenuOpen = !userMenuOpen" @keydown.esc="userMenuOpen = false">
             <span class="user-name" data-testid="admin-name">{{ adminName }}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="6 9 12 15 18 9"/>
@@ -278,6 +278,8 @@
 </template>
 
 <script setup>
+// Font Awesome icons are used only inside the admin pages, so they load with the shell, not on the login page.
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -429,6 +431,7 @@ const menuLabelKeys = {
   'سياسة الخصوصية': 'admin.nav.settings_privacy',
   'الشروط والأحكام': 'admin.nav.settings_terms',
   'شريط الأخبار': 'admin.nav.settings_newsbar',
+  'المدونة': 'admin.nav.blog',
   'صور الموقع': 'admin.nav.settings_site_images',
 };
 const localizeMenuLabel = (label) => t(menuLabelKeys[label] || label);
@@ -618,11 +621,14 @@ const allMenuItems = [
     label: 'المسؤولون',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/><path d="M10 15H6a4 4 0 0 0-4 4v2"/><path d="m21.7 16.4-.9-.3"/><path d="m15.2 13.9-.9-.3"/><path d="m16.6 18.7.3-.9"/><path d="m19.1 12.2.3-.9"/><path d="m19.6 18.7-.4-1"/><path d="m16.8 12.3-.4-1"/><path d="m14.3 16.6 1-.4"/><path d="m20.7 13.8 1-.4"/></svg>`,
   },
+  // HIDDEN for now: discount codes (route in router/index.js).
+  /*
   {
     route: '/admin/discounts',
     label: 'أكواد الخصم',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
   },
+  */
   // HIDDEN for now: offers management (route in router/index.js).
   /*
   {
@@ -641,21 +647,32 @@ const allMenuItems = [
     label: 'شريط الأخبار',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>`,
   },
+  // HIDDEN for now: the blog (route in router/index.js).
+  /*
+  {
+    route: '/admin/blog',
+    label: 'المدونة',
+    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`,
+  },
+  */
   // {
   //   route: '/admin/payments',
   //   label: 'بوابات الدفع',
   //   icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`,
   // },
+  // HIDDEN for now: the locations group, from the sidebar only (/admin/cities still opens by its address).
+  // Delivery areas and branches also have their routes commented out in router/index.js.
+  /*
   {
     label: 'المواقع',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
     children: [
       { route: '/admin/cities', label: 'المدن' },
-      // HIDDEN for now: delivery areas and branches (routes in router/index.js).
       // { route: '/admin/areas', label: 'مناطق التوصيل' },
       // { route: '/admin/branches', label: 'الفروع' },
     ],
   },
+  */
   /*
   {
     label: 'إدارة مناطق التوصيل',
@@ -792,8 +809,13 @@ const menuItems = computed(() => adminAccess.menu(allMenuItems));
 }
 .preview-site-btn:hover { background: var(--bg-main); }
 @media (max-width: 640px) {
+  /* The larger touch targets leave less room: the page name stays on one line and is cut with "…". */
+  .topbar-left { min-width: 0; flex: 1 1 auto; }
+  .topbar-left .breadcrumb { min-width: 0; overflow: hidden; }
+  .topbar-left .breadcrumb-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .topbar-right { flex-shrink: 0; }
   .preview-site-label { display: none; }
-  .preview-site-btn { padding: 0; width: 34px; justify-content: center; }
+  .preview-site-btn { padding: 0; width: 44px; justify-content: center; }
 }
 
 .refresh-btn {
@@ -1378,6 +1400,19 @@ input:checked + .slider:before {
 }
 
 @media (max-width: 1024px) {
+  /* Phones and tablets: every control in the top bar is at least 44 x 44 px, the minimum touch target
+     (QA 2026-12-02: 30-38 px). The gaps shrink so the bar still fits a 360 px wide phone. */
+  .mobile-toggle-btn,
+  .refresh-btn,
+  .preview-site-btn,
+  .user-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .preview-site-btn { height: 44px; }
+  .refresh-btn { width: 44px; height: 44px; margin-inline-end: 0.15rem; }
+  .preview-site-btn { margin-inline-end: 0.15rem; }
+  .topbar { padding: 0 0.75rem; }
   .sidebar-toggle-btn {
     display: none;
   }

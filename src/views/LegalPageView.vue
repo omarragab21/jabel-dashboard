@@ -1,6 +1,6 @@
 <script setup>
 import { localizeMessage } from '../utils/uiMessages';
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
 import { useDialog } from '../composables/useDialog';
@@ -109,7 +109,18 @@ const heroPickerValue = computed(() => normalizeHeroColor(page.value.hero_color)
 const setHeroType = (type) => { page.value.hero_type = type; };
 const onHeroPicker = (e) => { page.value.hero_color = e.target.value; };
 
-const addSection = () => { page.value.sections.push(emptySection()); };
+// The new block is added at the end of a long page, below the screen (QA 2026-12-02: "the add button does
+// nothing"). Bring it into view and put the cursor in its first field so the result is visible straight away.
+const addSection = async () => {
+    page.value.sections.push(emptySection());
+    const number = page.value.sections.length;
+    await nextTick();
+    const block = document.querySelector(`[data-testid="legal-section-${number}"]`);
+    if (!block) return;
+    block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    [...block.querySelectorAll(`[data-testid="legal-section-${number}-title-ar"], [data-testid="legal-section-${number}-title-en"]`)]
+        .find((input) => input.offsetParent !== null)?.focus({ preventScroll: true });
+};
 const moveSection = (index, step) => {
     const target = index + step;
     if (target < 0 || target >= page.value.sections.length) return;
@@ -272,7 +283,7 @@ const save = async () => {
           <div class="section-tools">
             <button type="button" class="icon-btn" :disabled="index === 0" :title="tx('نقل لأعلى', 'Move up')" @click="moveSection(index, -1)">↑</button>
             <button type="button" class="icon-btn" :disabled="index === page.sections.length - 1" :title="tx('نقل لأسفل', 'Move down')" @click="moveSection(index, 1)">↓</button>
-            <button type="button" class="icon-btn danger" :title="tx('حذف القسم', 'Delete section')" @click="removeSection(index)">✕</button>
+            <button type="button" class="icon-btn danger" :title="isQa ? tx('حذف السؤال', 'Delete question') : tx('حذف القسم', 'Delete section')" :aria-label="isQa ? tx('حذف السؤال', 'Delete question') : tx('حذف القسم', 'Delete section')" @click="removeSection(index)">✕</button>
           </div>
         </div>
         <div class="form-grid">

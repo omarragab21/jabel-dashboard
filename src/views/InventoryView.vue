@@ -439,7 +439,7 @@ onMounted(() => {
 .stat-icon.orange { background: #f59e0b; }
 .stat-icon.green { background: #22c55e; }
 .stat-value { font-size: 1.45rem; font-weight: 800; color: #111827; line-height: 1.2; }
-.stat-label { font-size: 0.76rem; color: #6b7280; }
+.stat-label { font-size: 0.76rem; color: #4b5563; }
 
 .alerts-card { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 0.95rem 1.1rem; }
 .alerts-title { display: flex; align-items: center; gap: 0.45rem; color: #c2410c; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.7rem; }

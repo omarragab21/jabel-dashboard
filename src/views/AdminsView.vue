@@ -15,7 +15,7 @@ import AdminPermissionsMatrix from '../components/AdminPermissionsMatrix.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
 import {
-  ADMIN_ROLES, NAME_MAX, PASSWORD_MIN, roleLabel, validateAdminForm, filterAdmins, dayOf, serverErrorText, canManageAdmin, assignableRoles,
+  ADMIN_ROLES, NAME_MAX, PASSWORD_MIN, roleLabel, validateAdminForm, filterAdmins, dayOf, serverErrorText, canManageAdmin,
 } from '../domain/admins/adminAccount';
 import { defaultPermissionsFor, normalizePermissions, countModules } from '../domain/admins/permissions';
 
@@ -50,7 +50,6 @@ const togglingId = ref(null);
 
 // Only a super admin may touch a super admin account or hand out the super admin role.
 const canManage = (admin) => canManageAdmin(me.value, admin);
-const formRoles = computed(() => assignableRoles(me.value));
 const isMe = (admin) => String(admin.id) === String(me.value.id) || (!!admin.email && admin.email === me.value.email);
 
 const visibleAdmins = computed(() => filterAdmins(admins.value.filter((admin) => !isMe(admin)), { search: searchQuery.value, role: roleFilter.value }));
@@ -96,8 +95,6 @@ const fetchAdmins = async () => {
 
 onMounted(fetchAdmins);
 
-// Choosing a role loads that role's permission preset, which the permissions tab then lets the admin adjust.
-const onRoleChange = () => { form.value.permissions = defaultPermissionsFor(form.value.role); };
 const resetPermissions = () => { form.value.permissions = defaultPermissionsFor(form.value.role); };
 const permissionsCount = computed(() => countModules(form.value.role === 'super_admin' ? defaultPermissionsFor('super_admin') : form.value.permissions));
 
@@ -421,16 +418,6 @@ const bulkActions = computed(() => [
             <label class="form-label" for="adm-phone">{{ tx('رقم الجوال', 'Phone') }}</label>
             <input id="adm-phone" v-model="form.phone" type="tel" class="form-control ltr-text" :class="{ invalid: errors.phone }" placeholder="+962 79 123 4567" autocomplete="off" />
             <span v-if="errors.phone" class="field-error" data-testid="err-phone">{{ fieldMessage('phone') }}</span>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="adm-role">{{ tx('الصلاحية', 'Role') }}</label>
-            <div class="select-wrapper">
-              <select id="adm-role" v-model="form.role" class="form-control" :class="{ invalid: errors.role }" data-testid="role-select" @change="onRoleChange">
-                <option v-for="role in formRoles" :key="role" :value="role">{{ roleLabel(role, locale) }}</option>
-              </select>
-              <svg class="select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </div>
           </div>
 
           <div class="form-group">

@@ -24,7 +24,7 @@
   --bg-sidebar: #ffffff;
   --bg-topbar: #ffffff;
   --text-main: #2e2b3a;
-  --text-muted: #787586;
+  --text-muted: #64616f; /* 5.9:1 on white, 5.5:1 on --bg-main (the old #787586 was 4.4:1) */
   --border-color: #e2e0e7;
   --input-bg: #ffffff;
   --input-border: #d1d5db;

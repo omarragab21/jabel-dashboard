@@ -116,9 +116,9 @@ const downloadFeed = async (feedKey) => {
 .stats-row { display: grid; grid-template-columns: minmax(0, 260px); gap: 16px; }
 .stat-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; }
 .stat-number { font-size: 26px; font-weight: 700; color: #1e293b; }
-.stat-title { font-size: 13px; color: #64748b; }
+.stat-title { font-size: 13px; color: #475569; }
 .group-title { font-size: 16px; font-weight: 700; color: #1e293b; margin: 0 0 12px; }
-.group-count { color: #94a3b8; font-weight: 500; }
+.group-count { color: #64748b; font-weight: 500; }
 /* Image on the right, text on the left; every other card is mirrored. */
 .integration-list { display: flex; flex-direction: column; gap: 24px; }
 .integration { direction: ltr; display: flex; align-items: stretch; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden; min-height: 280px; }

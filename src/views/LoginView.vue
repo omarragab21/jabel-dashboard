@@ -357,7 +357,8 @@ const handleLogin = async () => {
 
 .login-subtitle {
   font-size: 0.88rem;
-  color: #7e7a8a !important;
+  /* #5f5b6b on white is 6.5:1 (WCAG AA needs 4.5:1; the old #7e7a8a was 3.9:1). */
+  color: #5f5b6b !important;
   line-height: 1.5;
   font-weight: 400;
 }
@@ -657,13 +658,14 @@ const handleLogin = async () => {
 .brand-footer {
   text-align: right;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.5) !important;
+  /* 78% white on #660033 is 8:1 (the old 50% was 4.0:1, under the 4.5:1 minimum). */
+  color: rgba(255, 255, 255, 0.78) !important;
   position: relative;
   z-index: 2;
 }
 
 .brand-footer p {
-  color: rgba(255, 255, 255, 0.5) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
 }
 
 /* ===== Responsive ===== */
