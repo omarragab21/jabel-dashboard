@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -356,8 +357,8 @@ onMounted(() => {
           </select>
           <svg class="select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
-        <label class="date-field">{{ tx('من', 'From') }} <input v-model="movementFilters.from" type="date" lang="en-GB" data-testid="mv-from" /></label>
-        <label class="date-field">{{ tx('إلى', 'To') }} <input v-model="movementFilters.to" type="date" lang="en-GB" data-testid="mv-to" /></label>
+        <label class="date-field">{{ tx('من', 'From') }} <DateInput v-model="movementFilters.from" :aria-label="tx('من', 'From')" data-testid="mv-from" /></label>
+        <label class="date-field">{{ tx('إلى', 'To') }} <DateInput v-model="movementFilters.to" :aria-label="tx('إلى', 'To')" data-testid="mv-to" /></label>
         <button type="button" class="link-btn" data-testid="mv-reset" @click="resetMovementFilters">{{ tx('مسح الفلاتر', 'Clear filters') }}</button>
       </div>
       <div v-if="rangeInvalid" class="range-error" role="alert" data-testid="mv-range-error">{{ tx('تاريخ البداية لازم يكون قبل تاريخ النهاية', 'The start date must be before the end date') }}</div>
@@ -463,7 +464,7 @@ onMounted(() => {
 .select-wrapper select:focus { border-color: #660033; }
 .select-icon { position: absolute; inset-inline-end: 0.85rem; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
 .date-field { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 700; color: #374151; }
-.date-field input { height: 44px; padding: 0 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 0.84rem; }
+.date-field input, .date-field .date-input { box-sizing: border-box; background: #fff; height: 44px; padding: 0 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 0.84rem; }
 .range-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 0.6rem 0.9rem; font-size: 0.82rem; font-weight: 600; }
 
 .breakdown { display: flex; flex-wrap: wrap; gap: 0.6rem; }
@@ -535,7 +536,7 @@ onMounted(() => {
   .filters-card { flex-direction: column; align-items: stretch; }
   .filter-select, .product-select { width: 100%; }
   .date-field { justify-content: space-between; }
-  .date-field input { flex: 1; }
+  .date-field input, .date-field .date-input { flex: 1; }
 }
 @media (max-width: 700px) {
   /* Phones: keep product, stock, status and the actions on screen */
@@ -550,4 +551,8 @@ onMounted(() => {
   .table-footer { flex-direction: column; }
 }
 @media (max-width: 480px) { .stats-grid { grid-template-columns: 1fr; } }
+/* A large amount shrinks with its card, and the currency drops under it before anything is cut off. */
+.stat-card { container-type: inline-size; min-width: 0; }
+.stat-value { font-size: clamp(1.05rem, 8.5cqi, 1.45rem); }
+.stat-value :deep(.amount-with-currency) { flex-wrap: wrap; row-gap: 0; }
 </style>

@@ -8,6 +8,7 @@ const TECHNICAL = /SQLSTATE|Call to|undefined|Trying to|Class "|Illuminate\\|ven
 
 // [pattern, Arabic text]. Order matters: the first match wins.
 const KNOWN = [
+  [/cannot deactivate the main variant/i, 'لا يمكن إلغاء تفعيل المتغير الأساسي. اجعل متغيرًا نشطًا آخر هو الأساسي أولًا.'],
   [/unauthenticated|token (is )?(invalid|expired)|session expired/i, 'انتهت الجلسة. سجّل الدخول مرة أخرى.'],
   [/invalid credentials|credentials (do not|don't) match|these credentials|incorrect (email|password)|wrong password/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
   [/this action is unauthorized|unauthorized|forbidden|do(es)? not have (the right )?permission|not allowed/i, 'ليست لديك صلاحية لتنفيذ هذا الإجراء.'],
@@ -71,4 +72,15 @@ export const apiErrorMessage = (error, fallback = 'حدث خطأ غير متوق
   if (status === 422) return 'البيانات المدخلة غير صحيحة. راجع الحقول وحاول مرة أخرى.';
   if (status === 429) return 'تم إرسال طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.';
   return fallback;
+};
+
+/**
+ * A failed request in the dashboard's language: the Arabic sentence on the Arabic dashboard (the API writes its
+ * errors in English), and the API's own words on the English one.
+ */
+export const serverMessage = (error, fallback) => {
+  const english = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+  if (!english) return apiErrorMessage(error, fallback);
+  const data = error?.response?.data;
+  return Object.values(data?.errors || {}).flat()[0] || data?.message || fallback;
 };

@@ -15,7 +15,7 @@
               <p>{{ subtitle || tx('اختر النسبة الملائمة وموضع الصورة وتكبيرها للحصول على أفضل جودة عرض في التطبيق والموقع.', 'Choose the ratio, position and zoom for the best display quality in the app and website.') }}</p>
             </div>
           </div>
-          <button type="button" class="crop-close" :disabled="isApplying" :aria-label="tx('إغلاق', 'Close')" @click="cancel">
+          <button type="button" class="crop-close" :disabled="isApplying" :aria-label="tx('إغلاق', 'Close')" :title="tx('إغلاق', 'Close')" @click="cancel">
             <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
@@ -48,8 +48,9 @@
             <div class="crop-info-row">
               <span class="crop-hint">{{ tx('اسحب الصورة للتحريك • استخدم أزرار (+ / -) أو شريط التمرير للتحكم في التكبير', 'Drag to move • use (+ / -) or the slider to zoom') }}</span>
               <div class="crop-badges">
-                <span class="crop-badge" dir="ltr">{{ tx('الأبعاد', 'Size') }}: {{ outputSize.width }} × {{ outputSize.height }} px</span>
-                <span v-if="croppedSizeKb !== null" class="crop-badge success" dir="ltr">{{ tx('الحجم المتوقع', 'Expected size') }}: {{ croppedSizeKb }} KB</span>
+                <!-- The label follows the page direction; only the measurement itself is left-to-right (QA 2026-12-12, item 14). -->
+                <span class="crop-badge" data-testid="crop-size-badge">{{ tx('الأبعاد', 'Size') }}: <bdi dir="ltr">{{ outputSize.width }} × {{ outputSize.height }} px</bdi></span>
+                <span v-if="croppedSizeKb !== null" class="crop-badge success">{{ tx('الحجم المتوقع', 'Expected size') }}: <bdi dir="ltr">{{ croppedSizeKb }} KB</bdi></span>
               </div>
             </div>
 
@@ -82,9 +83,13 @@
           <div class="crop-controls">
             <div class="crop-zoom">
               <span class="crop-zoom-label">{{ tx('التكبير', 'Zoom') }} ({{ Math.round(zoom * 100) }}%):</span>
-              <button type="button" class="crop-step" @click="zoom = Math.max(MIN_ZOOM, Number((zoom - 0.1).toFixed(2)))">-</button>
-              <input v-model.number="zoom" type="range" :min="MIN_ZOOM" :max="MAX_ZOOM" step="0.05" class="crop-range" />
-              <button type="button" class="crop-step" @click="zoom = Math.min(MAX_ZOOM, Number((zoom + 0.1).toFixed(2)))">+</button>
+              <button type="button" class="crop-step" :aria-label="tx('تصغير', 'Zoom out')" :title="tx('تصغير', 'Zoom out')" :disabled="zoom <= MIN_ZOOM" @click="zoom = Math.max(MIN_ZOOM, Number((zoom - 0.1).toFixed(2)))">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <input v-model.number="zoom" type="range" :min="MIN_ZOOM" :max="MAX_ZOOM" step="0.05" class="crop-range" :aria-label="tx('التكبير', 'Zoom')" />
+              <button type="button" class="crop-step" :aria-label="tx('تكبير', 'Zoom in')" :title="tx('تكبير', 'Zoom in')" :disabled="zoom >= MAX_ZOOM" @click="zoom = Math.min(MAX_ZOOM, Number((zoom + 0.1).toFixed(2)))">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
             </div>
 
             <div class="crop-actions-row">
@@ -114,7 +119,7 @@
             </template>
             <template v-else>
               <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-              <span>{{ tx('تطبيق وقص الصورة المحددة ✓', 'Apply crop ✓') }}</span>
+              <span>{{ tx('تطبيق وقص الصورة المحددة', 'Apply crop') }}</span>
             </template>
           </button>
         </div>
@@ -438,14 +443,14 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
+  border: 1px solid #cbd5e1;
   border-radius: 0.75rem;
-  background: transparent;
-  color: #94a3b8;
+  background: #fff;
+  color: #334155;
   cursor: pointer;
   transition: all 0.15s;
 }
-.crop-close:hover { color: #334155; background: rgba(226, 232, 240, 0.6); }
+.crop-close:hover { color: #0f172a; background: #f1f5f9; border-color: #94a3b8; }
 
 .crop-body { flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
 .crop-label { display: block; margin-bottom: 0.5rem; font-size: 0.75rem; font-weight: 700; color: #334155; text-align: start; }
@@ -476,7 +481,7 @@ onBeforeUnmount(() => {
 .crop-preset-label { font-size: 0.75rem; font-weight: 800; color: #1e293b; }
 .crop-preset.selected .crop-preset-label { color: var(--crop-accent); }
 .crop-preset-dot { flex-shrink: 0; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--crop-accent); }
-.crop-preset-sub { font-size: 10px; line-height: 1.25; color: #94a3b8; }
+.crop-preset-sub { font-size: 11px; line-height: 1.3; color: #64748b; }
 
 .crop-workspace { display: flex; flex-direction: column; gap: 0.5rem; }
 .crop-info-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0 0.25rem; font-size: 0.75rem; color: #64748b; }
@@ -570,20 +575,21 @@ onBeforeUnmount(() => {
 .crop-zoom-label { white-space: nowrap; font-size: 0.75rem; font-weight: 700; color: #334155; }
 .crop-step {
   flex-shrink: 0;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.625rem;
   background: #fff;
-  color: #334155;
-  font-size: 0.75rem;
-  font-weight: 700;
+  color: #0f172a;
   cursor: pointer;
 }
-.crop-step:hover { background: #f1f5f9; }
+.crop-step:hover:not(:disabled) { background: #f1f5f9; border-color: #64748b; }
+.crop-step:disabled { color: #64748b; border-color: #cbd5e1; background: #f8fafc; cursor: not-allowed; }
+/* A visible ring on every control reached with the keyboard (QA 2026-12-12, item 11). */
+.crop-panel :is(button, input, [tabindex]):focus-visible { outline: 3px solid var(--crop-accent); outline-offset: 2px; }
 .crop-range { flex: 1; min-width: 0; accent-color: var(--crop-accent); cursor: pointer; }
 .crop-actions-row { display: flex; align-items: center; justify-content: flex-end; gap: 0.625rem; }
 .crop-tool {

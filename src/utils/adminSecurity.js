@@ -181,6 +181,28 @@ export function sanitizeAssetUrl(raw, fallback = '') {
   return sanitized || fallback;
 }
 
+const DEFAULT_API_BASE = 'https://backend-tijara-plus-stage.be-kite.com/api';
+const backendOrigin = () => String((typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || DEFAULT_API_BASE)
+  .replace(/\/api\/?$/, '');
+
+/**
+ * Image URL for an <img>: absolute URLs as sanitizeAssetUrl gives them, and backend storage paths the API sometimes
+ * sends without a host ("/storage/x.jpg", "storage/x.jpg", "sliders/x.jpg") on the backend host. '' when unusable.
+ * QA 2026-12-12 (item 5): such paths used to become '' and left empty boxes.
+ */
+export function resolveAssetUrl(raw, origin = backendOrigin()) {
+  if (!raw || typeof raw !== 'string') return '';
+  const value = raw.trim();
+  if (!value || value === '[]' || hasControlCharacters(value)) return '';
+  if (/^(?:https?:|blob:|data:)/i.test(value) || /^\/(?![/\\])/.test(value)) {
+    const path = /^\/(?:public\/)?storage\//i.test(value) ? `${origin}${value}` : value;
+    return sanitizeAssetUrl(path, '').replace(/&amp;/g, '&');
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || /^[/\\]/.test(value)) return '';
+  const relative = value.replace(/^(?:public\/)?storage\//i, '');
+  return sanitizeAssetUrl(`${origin}/public/storage/${relative}`, '').replace(/&amp;/g, '&');
+}
+
 /**
  * Strictly checks whether a user object has explicit boolean/numeric-1 admin privileges.
  */

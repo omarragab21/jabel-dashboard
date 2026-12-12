@@ -87,7 +87,7 @@ export const nextStatuses = (status) => TRANSITIONS[status] || [];
 export const canTransition = (from, to) => nextStatuses(from).includes(to);
 export const isFinalStatus = (status) => ORDER_STATUSES.includes(status) && nextStatuses(status).length === 0;
 
-// `paid_confirmed` does not touch payment_status on the backend, so send both.
+// `paid_confirmed` does not touch payment_status on the backend, so the payload sets it (see paymentStatusFor).
 // Cancelling needs a written reason; it is sent in this field and read back from it.
 export const CANCEL_REASON_FIELD = 'cancellation_reason';
 export const CANCEL_REASON_MIN = 3;
@@ -101,7 +101,28 @@ export const cleanCancelReason = (reason) => String(reason ?? '')
   .replace(/\n{3,}/g, '\n\n')
   .trim();
 
-export const toStatusPayload = (from, to, reason = '', rawNotes) => {
+// Cash on delivery is collected when the parcel is handed over, never when the order is confirmed.
+const CASH_ON_DELIVERY = new Set(['cash_on_delivery', 'cod', 'cash']);
+export const isCashOnDelivery = (method) => CASH_ON_DELIVERY.has(String(method || '').toLowerCase().trim());
+
+// QA 2026-12-12: confirming a COD order used to send payment_status=paid, so an order nobody had paid showed «مدفوع».
+// Online payments are settled at checkout, so confirming them still marks them paid; COD becomes paid on delivery.
+const paymentStatusFor = (to, paymentMethod) => {
+  if (to === 'paid_confirmed' && !isCashOnDelivery(paymentMethod)) return { payment_status: 'paid' };
+  if (to === 'delivered' && isCashOnDelivery(paymentMethod)) return { payment_status: 'paid' };
+  return {};
+};
+
+// What the badge shows. Cash on delivery cannot have been collected before the parcel is delivered, so a COD order
+// that is not delivered yet reads «غير مدفوع» even if an older confirm stored payment_status=paid (ORD-YBEZWIC97B).
+export const effectivePaymentStatus = ({ paymentStatus, paymentMethod, status } = {}) => {
+  const stored = String(paymentStatus || '').toLowerCase();
+  const settledStatus = ['delivered', 'completed'].includes(String(status || '').toLowerCase());
+  if (stored === 'paid' && isCashOnDelivery(paymentMethod) && !settledStatus) return 'unpaid';
+  return stored;
+};
+
+export const toStatusPayload = (from, to, reason = '', rawNotes, paymentMethod = '') => {
   if (!canTransition(from, to)) {
     throw new Error(`لا يمكن تغيير حالة الطلب من "${statusLabel(from)}" إلى "${statusLabel(to)}"`);
   }
@@ -114,7 +135,7 @@ export const toStatusPayload = (from, to, reason = '', rawNotes) => {
       ? { status: to, [CANCEL_REASON_FIELD]: text }
       : { status: to, [CANCEL_REASON_FIELD]: text, notes: withCancelReason(rawNotes, text) };
   }
-  return to === 'paid_confirmed' ? { status: to, payment_status: 'paid' } : { status: to };
+  return { status: to, ...paymentStatusFor(to, paymentMethod) };
 };
 
 // Money fields arrive as raw floats (876.8500000000000227…).
@@ -133,17 +154,38 @@ const localDateTime = (iso) => {
   };
 };
 
-import { sanitizeAssetUrl } from '../../utils/adminSecurity.js';
+import { resolveAssetUrl, sanitizeAssetUrl } from '../../utils/adminSecurity.js';
 import { orderItemChoices, parseCancelReason, parseOrderOptions, stripOrderOptions, withCancelReason } from './orderOptions.js';
 
 // The orders endpoint returns /storage/… (HTTP 403) while the same file is
 // served at /public/storage/… (the form the products endpoint already uses).
 export const normalizeImageUrl = (url) => sanitizeAssetUrl(url, '');
 
-const productImage = (product = {}) => {
-  const images = Array.isArray(product.images) ? product.images : [];
+// QA 2026-12-12 (item 5): 4 of 7 order rows had no picture. An item's picture may sit on the product, on its
+// variant or on the item itself, under several names; the first one found is used.
+const imageOf = (source = {}) => {
+  if (!source || typeof source !== 'object') return '';
+  const images = Array.isArray(source.images) ? source.images : [];
   const primary = images.find((image) => image?.is_primary) || images[0];
-  return normalizeImageUrl(product.image_url || primary?.image_url || primary?.url);
+  const fromList = typeof primary === 'string' ? primary : (primary?.image_url || primary?.url || primary?.thumb_url || primary?.image);
+  return firstFilled(source.image_url, typeof source.image === 'string' ? source.image : '', source.thumbnail, source.main_image, fromList);
+};
+const productImage = (product = {}, item = {}) => resolveAssetUrl(firstFilled(
+  imageOf(item.variant), imageOf(product), item.product_image, item.image_url, typeof item.image === 'string' ? item.image : '',
+));
+
+// QA 2026-12-12 (item 12): the API joins the address parts with " - " even when one is empty ("QA Test - - وسط البلد").
+// Empty parts are dropped and the rest joined with the Arabic comma. A hyphen inside a word (Al-Abdali) is kept.
+export const cleanAddress = (value) => {
+  if (value && typeof value === 'object') {
+    return cleanAddress([value.name, value.address_line_1 ?? value.address, value.address_line_2, value.area ?? value.area_name, value.city ?? value.city_name]
+      .map((part) => (part && typeof part === 'object' ? part.name : part)).filter(Boolean).join(' - '));
+  }
+  return String(value ?? '')
+    .split(/\s+[-–—|]\s*|\s*[-–—|]\s+|\s*[,،]\s*|\n+/)
+    .map((part) => part.trim().replace(/^[-–—|,،.\s]+|[-–—|,،\s]+$/g, ''))
+    .filter(Boolean)
+    .join('، ');
 };
 
 const firstFilled = (...values) => values.map((value) => String(value ?? '').trim()).find(Boolean) || '';
@@ -152,7 +194,7 @@ const toOrderProduct = (item = {}) => ({
   id: item.id,
   productId: item.product_id ?? item.product?.id,
   name: item.product?.name ?? '',
-  image: productImage(item.product || {}),
+  image: productImage(item.product || {}, item),
   quantity: Number(item.quantity) || 0,
   price: money(item.unit_price),
   total: money(item.total_price),
@@ -168,7 +210,8 @@ export const toOrder = (raw) => {
     id: order.id,
     orderNumber: order.order_number ?? '',
     status: order.status ?? '',
-    paymentStatus: order.payment_status ?? '',
+    paymentStatus: effectivePaymentStatus({ paymentStatus: order.payment_status, paymentMethod: order.payment_method, status: order.status }),
+    storedPaymentStatus: order.payment_status ?? '',
     paymentMethod: order.payment_method ?? '',
     paymentTime: order.payment_time ?? null,
     transactionId: order.transaction_id ?? '',
@@ -176,8 +219,8 @@ export const toOrder = (raw) => {
     customerName: user.name ?? '',
     customerEmail: user.email ?? '',
     customerPhone: user.phone_number ?? user.phone ?? '',
-    customerAddress: firstFilled(order.shipping_address, order.billing_address),
-    billingAddress: order.billing_address ?? '',
+    customerAddress: cleanAddress(firstFilled(cleanAddress(order.shipping_address), cleanAddress(order.billing_address))),
+    billingAddress: cleanAddress(order.billing_address),
     notes: stripOrderOptions(order.notes),
     rawNotes: order.notes ?? '',
     // The API has no cancellation field, so the reason also lives in the notes.

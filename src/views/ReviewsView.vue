@@ -386,7 +386,7 @@ const bulkActions = computed(() => [
 .stat-icon-wrapper { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .stat-icon-wrapper.pink { background: #f3f4f6; color: #660033; }
 .stat-icon-wrapper.orange { background: #fff7ed; color: #ea580c; }
-.stat-icon-wrapper.green { background: #ecfdf5; color: #10b981; }
+.stat-icon-wrapper.green { background: #ecfdf5; color: #047857; }
 .stat-icon-wrapper.blue { background: #eff6ff; color: #2563eb; }
 .stat-info { display: flex; flex-direction: column; gap: 0.2rem; }
 .stat-label { font-size: 0.75rem; font-weight: 600; color: #4b5563; }
@@ -439,7 +439,7 @@ const bulkActions = computed(() => [
 .form-header { text-align: center; padding: 2rem 2rem 1.25rem; position: relative; }
 .header-icon-main { width: 50px; height: 50px; background: #f3f4f6; color: #660033; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
 .modal-title-main { font-size: 1.3rem; font-weight: 800; color: #111827; margin: 0; }
-.modal-subtitle-main { font-size: 0.85rem; color: #9ca3af; margin-top: 0.4rem; }
+.modal-subtitle-main { font-size: 0.85rem; color: #6b7280; margin-top: 0.4rem; }
 .review-details { padding: 0 2.5rem; display: flex; flex-direction: column; }
 .detail-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 0; border-bottom: 1px solid #f3f4f6; }
 .detail-block { padding: 0.85rem 0; }

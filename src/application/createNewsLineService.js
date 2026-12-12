@@ -1,19 +1,14 @@
 // News bar lines and site images, built on any object with the tijaraAdminApi calls (node tests pass a fake API).
-import { dataFromResponse, listFromResponse } from '../domain/catalog/adminCatalog.js';
+import { dataFromResponse } from '../domain/catalog/adminCatalog.js';
 import { toNewsLine, toNewsLinePayload } from '../domain/newsLines.js';
 import { toggledActive } from '../domain/locations.js';
+import { readAllPages } from '../utils/pagination.js';
 
 export const PER_PAGE = 100;
 export const MAX_PAGES = 50;
 
 const listAll = async (request, mapper, params = {}) => {
-  const first = await request({ per_page: PER_PAGE, ...params, page: 1 });
-  const rows = [...listFromResponse(first?.data)];
-  const lastPage = Math.min(Number(first?.data?.meta?.last_page) || 1, MAX_PAGES);
-  for (let page = 2; page <= lastPage; page += 1) {
-    const next = await request({ per_page: PER_PAGE, ...params, page });
-    rows.push(...listFromResponse(next?.data));
-  }
+  const rows = await readAllPages(request, { per_page: PER_PAGE, ...params }, { maxPages: MAX_PAGES });
   const seen = new Set();
   return rows.map(mapper).filter((item) => {
     if (!item) return false;

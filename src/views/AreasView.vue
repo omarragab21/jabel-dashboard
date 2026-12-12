@@ -154,7 +154,7 @@
             <p v-if="fieldError('city_id')" class="loc-error" data-testid="area-city-error">{{ fieldError('city_id') }}</p>
           </div>
 
-          <BilingualField class="loc-field" required :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!fieldError('name_ar')" :invalid-en="!!fieldError('name_en')" testid="area-name">
+          <BilingualField class="loc-field" required="ar" :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!fieldError('name_ar')" :invalid-en="!!fieldError('name_en')" testid="area-name">
             <template #label="{ lang }"><label class="loc-label" :for="`area-name-${lang}`">{{ tx('اسم المنطقة', 'Area name') }} <span class="loc-req">*</span></label></template>
             <template #default="{ lang }">
               <input v-show="lang === 'ar'" id="area-name-ar" v-model="form.name_ar" class="loc-input" :class="{ 'is-invalid': fieldError('name_ar') }" dir="rtl" maxlength="255" :placeholder="tx('مثال: حي العليا', 'e.g. حي العليا')" data-testid="area-name-ar" />

@@ -129,14 +129,14 @@
       testid="city-editor"
       :back-label="tx('المدن', 'Cities')"
       :title="editing ? tx('تعديل المدينة', 'Edit city') : tx('إضافة مدينة', 'Add city')"
-      :subtitle="tx('الاسم مطلوب بالعربي والإنجليزي.', 'The name is required in Arabic and English.')"
+      :subtitle="tx('الاسم مطلوب بالعربي، والإنجليزي اختياري.', 'The Arabic name is required; English is optional.')"
       @back="closeForm"
     >
       <form class="loc-editor" data-testid="city-form" novalidate @submit.prevent="submit">
         <div class="loc-dialog-body">
           <div v-if="formError" class="loc-banner" role="alert" data-testid="city-form-error">{{ formError }}</div>
 
-          <BilingualField class="loc-field" required :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!fieldError('name_ar')" :invalid-en="!!fieldError('name_en')" testid="city-name">
+          <BilingualField class="loc-field" required="ar" :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!fieldError('name_ar')" :invalid-en="!!fieldError('name_en')" testid="city-name">
             <template #label="{ lang }"><label class="loc-label" :for="`city-name-${lang}`">{{ tx('اسم المدينة', 'City name') }} <span class="loc-req">*</span></label></template>
             <template #default="{ lang }">
               <input v-show="lang === 'ar'" id="city-name-ar" v-model="form.name_ar" class="loc-input" :class="{ 'is-invalid': fieldError('name_ar') }" dir="rtl" maxlength="255" :placeholder="tx('مثال: عمّان', 'e.g. عمّان')" data-testid="city-name-ar" />

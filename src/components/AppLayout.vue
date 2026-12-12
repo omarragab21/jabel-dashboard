@@ -432,6 +432,7 @@ const menuLabelKeys = {
   'الشروط والأحكام': 'admin.nav.settings_terms',
   'شريط الأخبار': 'admin.nav.settings_newsbar',
   'المدونة': 'admin.nav.blog',
+  'قواعد الخصم': 'admin.nav.discount_rules',
   'صور الموقع': 'admin.nav.settings_site_images',
 };
 const localizeMenuLabel = (label) => t(menuLabelKeys[label] || label);
@@ -502,6 +503,18 @@ const setLanguage = (newLang) => {
   invalidatePage(pagePath(route));
 };
 
+// Another tab changed the language: this one follows, or it would stay Arabic while its requests (and the data and
+// messages they bring) are in English. The page is not rebuilt, so an open form keeps what was typed.
+const followLanguage = (event) => {
+  if (event.key !== 'lang' || !['ar', 'en'].includes(event.newValue) || event.newValue === locale.value) return;
+  locale.value = event.newValue;
+  document.documentElement.lang = event.newValue;
+  document.documentElement.dir = event.newValue === 'ar' ? 'rtl' : 'ltr';
+  markDataChanged();
+};
+onMounted(() => window.addEventListener('storage', followLanguage));
+onUnmounted(() => window.removeEventListener('storage', followLanguage));
+
 const updateFaviconFromSettings = () => {
     let link = document.querySelector("link[rel*='icon']");
     if (!link) {
@@ -564,9 +577,11 @@ const handleLogout = async () => {
     console.error(err);
   } finally {
     clearAdminSessionArtifacts(localStorage);
+    // QA 2026-12-12 (item 6): the cached screens used to be rebuilt here, while still on screen, so the dashboard
+    // mounted again and sent overview + 2 chart requests without a token (3 × 401). Leave first, then drop them.
+    await router.push('/admin/login').catch(() => {});
     visitedPaths.forEach((path) => invalidatePage(path));
     visitedPaths.clear();
-    router.push('/admin/login');
   }
 };
 
@@ -590,6 +605,11 @@ const allMenuItems = [
     route: '/admin/attributes',
     label: 'خصائص المنتجات',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+  },
+  {
+    route: '/admin/brands',
+    label: 'العلامات التجارية',
+    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>`,
   },
   {
     route: '/admin/inventory',
@@ -621,22 +641,21 @@ const allMenuItems = [
     label: 'المسؤولون',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/><path d="M10 15H6a4 4 0 0 0-4 4v2"/><path d="m21.7 16.4-.9-.3"/><path d="m15.2 13.9-.9-.3"/><path d="m16.6 18.7.3-.9"/><path d="m19.1 12.2.3-.9"/><path d="m19.6 18.7-.4-1"/><path d="m16.8 12.3-.4-1"/><path d="m14.3 16.6 1-.4"/><path d="m20.7 13.8 1-.4"/></svg>`,
   },
-  // HIDDEN for now: discount codes (route in router/index.js).
-  /*
   {
     route: '/admin/discounts',
     label: 'أكواد الخصم',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
   },
-  */
-  // HIDDEN for now: offers management (route in router/index.js).
-  /*
   {
     route: '/admin/offers',
     label: 'إدارة العروض',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>`,
   },
-  */
+  {
+    route: '/admin/discount-rules',
+    label: 'قواعد الخصم',
+    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
+  },
   {
     route: '/admin/sliders',
     label: 'البانرات الرئيسية',
@@ -647,14 +666,11 @@ const allMenuItems = [
     label: 'شريط الأخبار',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>`,
   },
-  // HIDDEN for now: the blog (route in router/index.js).
-  /*
   {
     route: '/admin/blog',
     label: 'المدونة',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`,
   },
-  */
   // {
   //   route: '/admin/payments',
   //   label: 'بوابات الدفع',
@@ -749,6 +765,7 @@ const menuItems = computed(() => adminAccess.menu(allMenuItems));
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  overflow: clip;
   background: var(--bg-main);
   color: var(--text-main);
   position: relative;
@@ -763,19 +780,21 @@ const menuItems = computed(() => adminAccess.menu(allMenuItems));
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
 }
 
 .sidebar-toggle-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  /* QA 2026-12-12 (item 10): 34px like the other icon buttons, with a readable grey (was 26px, #9ca3af). */
+  width: 34px;
+  height: 34px;
   padding: 0;
   background: none;
   border: none;
-  border-radius: 6px;
-  color: #9ca3af;
+  border-radius: 8px;
+  color: #4b5563;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }

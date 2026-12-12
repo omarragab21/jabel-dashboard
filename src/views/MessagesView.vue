@@ -437,7 +437,7 @@ const bulkActions = computed(() => [
 .modal-body { padding: 24px; }
 .msg-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .detail-item { display: flex; flex-direction: column; gap: 4px; }
-.detail-item label { font-size: 0.75rem; font-weight: 700; color: #9ca3af; text-transform: uppercase; }
+.detail-item label { font-size: 0.75rem; font-weight: 700; color: #6b7280; text-transform: uppercase; }
 .detail-item span { font-weight: 700; color: #374151; font-size: 0.95rem; }
 .full-width { grid-column: span 2; }
 .message-content-box { background: #f9fafb; padding: 16px; border-radius: 12px; border: 1px solid #e5e7eb; min-height: 100px; color: #4b5563; line-height: 1.6; font-size: 0.9rem; margin-top: 4px; }

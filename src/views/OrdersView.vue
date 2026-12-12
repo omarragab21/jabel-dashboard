@@ -67,9 +67,9 @@
       </div>
       <div class="filter-group">
         <div class="date-filter">
-          <input type="date" lang="en-GB" v-model="dateFrom" class="form-control" />
+          <DateInput v-model="dateFrom" class="form-control" :aria-label="tx('من تاريخ', 'From date')" data-testid="orders-date-from" />
           <span class="date-separator">-</span>
-          <input type="date" lang="en-GB" v-model="dateTo" class="form-control" />
+          <DateInput v-model="dateTo" class="form-control" :aria-label="tx('إلى تاريخ', 'To date')" data-testid="orders-date-to" />
         </div>
         <div class="filter-select">
           <select v-model="statusFilter" class="form-select">
@@ -116,8 +116,7 @@
                   <div class="products-imgs-group" v-if="order.products?.length">
                     <!-- Display up to 3 products -->
                     <div class="product-img-circle" v-for="(prod, idx) in order.products.slice(0, 3)" :key="idx" :style="{ zIndex: 10 - idx }">
-                      <img v-if="prod.image" :src="prod.image" />
-                      <div v-else class="img-placeholder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg></div>
+                      <SafeImage :src="prod.image" :alt="prod.name" />
                     </div>
                     <!-- If more than 3, show +X -->
                     <div v-if="order.products.length > 3" class="more-images-circle" :style="{ zIndex: 0 }">
@@ -128,7 +127,7 @@
                 </div>
               </td>
               <td class="col-total">
-                <span class="total-amount">{{ formatPrice(order.total) }} {{ cur }}</span>
+                <span class="total-amount"><RiyalAmount :value="order.total" /></span>
               </td>
               <td class="col-status">
                 <span class="status-badge" :class="order.status">
@@ -218,8 +217,7 @@
                     <tr v-for="prod in viewOrder?.products" :key="prod.id">
                       <td>
                         <div class="p-info">
-                          <img v-if="prod.image" :src="prod.image" :alt="prod.name" />
-                          <div v-else class="img-placeholder"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg></div>
+                          <SafeImage class="p-info-img" :src="prod.image" :alt="prod.name" />
                           <div class="p-texts">
                             <span class="p-name">{{ prod.name }}</span>
                             <div v-for="(choice, choiceIndex) in prod.choices" :key="choiceIndex" class="p-attrs-v2">
@@ -233,7 +231,7 @@
                         </div>
                       </td>
                       <td class="text-center font-bold">{{ prod.quantity }}</td>
-                      <td class="text-center">{{ formatPrice(prod.price * prod.quantity) }} {{ cur }}</td>
+                      <td class="text-center"><RiyalAmount :value="prod.price * prod.quantity" /></td>
                     </tr>
                   </tbody>
                 </table>
@@ -295,23 +293,23 @@
                 <div class="summary-rows">
                   <div class="s-row">
                     <span>{{ tx('المجموع الفرعي', 'Subtotal') }}</span>
-                    <span>{{ formatPrice(viewOrder?.subtotal) }} {{ cur }}</span>
+                    <RiyalAmount :value="viewOrder?.subtotal" />
                   </div>
                   <div class="s-row">
                     <span>{{ tx('الشحن', 'Shipping') }}</span>
-                    <span>{{ formatPrice(viewOrder?.shipping) }} {{ cur }}</span>
+                    <RiyalAmount :value="viewOrder?.shipping" />
                   </div>
                   <div class="s-row" v-if="viewOrder?.discount > 0">
                     <span>{{ tx('الخصم', 'Discount') }}</span>
-                    <span class="green-text">-{{ formatPrice(viewOrder?.discount) }} {{ cur }}<template v-if="viewOrder?.couponCode"> ({{ viewOrder.couponCode }})</template></span>
+                    <span class="green-text"><RiyalAmount :value="viewOrder?.discount" prefix="-" /><template v-if="viewOrder?.couponCode"> ({{ viewOrder.couponCode }})</template></span>
                   </div>
                   <div class="s-row">
                     <span>{{ tx('الضريبة', 'Tax') }}</span>
-                    <span>{{ formatPrice(viewOrder?.tax) }} {{ cur }}</span>
+                    <RiyalAmount :value="viewOrder?.tax" />
                   </div>
                   <div class="s-row total">
                     <span>{{ tx('الإجمالي', 'Total') }}</span>
-                    <span>{{ formatPrice(viewOrder?.total) }} {{ cur }}</span>
+                    <RiyalAmount :value="viewOrder?.total" />
                   </div>
                   <div class="s-row flex-start mt-1">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
@@ -453,10 +451,12 @@
 
 <script setup>
 import BulkActionBar from '../components/BulkActionBar.vue';
+import SafeImage from '../components/SafeImage.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
+import DateInput from '../components/DateInput.vue';
 import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { localizeMessage } from '../utils/uiMessages';
-import { useCurrencyLabel } from '../composables/useCurrencyLabel';
 import { apiErrorMessage } from '../utils/apiMessage';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
@@ -478,7 +478,6 @@ import {
 } from '../domain/orders/adminOrder';
 
 const { tx, locale } = useAdminText();
-const { cur } = useCurrencyLabel();
 
 const orders = ref([]);
 const loading = ref(false);
@@ -585,7 +584,6 @@ const triggerAlert = (msg, type = 'success') => {
   setTimeout(() => { showAlert.value = false; }, 3000);
 };
 
-const formatPrice = (p) => Number(p || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const fetchOrders = async () => {
   loading.value = true;
@@ -787,7 +785,7 @@ const bulkActions = computed(() => []);
 .status-badge.cancelled { background: #fef2f2; color: #dc2626; }
 
 .actions-group { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; }
-.action-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #9ca3af; transition: all 0.2s; }
+.action-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #4b5563; transition: all 0.2s; }
 .action-btn:hover { background: #f3f4f6; }
 .view-btn:hover { color: #660033; background: #f3f4f6; }
 
@@ -841,7 +839,7 @@ const bulkActions = computed(() => []);
 .products-table td { padding: 1rem 0; border-bottom: 1px solid #f9fafb; font-size: 0.85rem; color: #374151; vertical-align: middle; }
 .products-table tr:last-child td { border-bottom: none; }
 .p-info { display: flex; align-items: center; gap: 0.8rem; }
-.p-info img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid #e5e7eb; }
+.p-info img, .p-info .p-info-img { flex: none; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid #e5e7eb; }
 .p-texts { display: flex; flex-direction: column; gap: 2px; }
 .p-name { font-weight: 700; color: #111827; }
 .p-attrs-v2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }

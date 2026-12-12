@@ -5,13 +5,14 @@
       <header class="loc-header">
         <div>
           <h1 class="loc-title page-title">{{ tx('المدونة', 'Blog') }}</h1>
-          <p class="loc-subtitle page-subtitle">{{ tx('مقالات الموقع: صورة غلاف وعنوان ونص فيه صور وعناوين وروابط. يُحفظ النص كـ HTML ويظهر في صفحة المدونة على الموقع.', 'Website articles: a cover, a title and a body with pictures, headings and links. The body is saved as HTML and shown on the website blog.') }}</p>
+          <p class="loc-subtitle page-subtitle">{{ tx('مقالات الموقع والتطبيق: غلاف وعنوان ونص وتصنيف. المنشور منها يظهر في المدونة على الموقع وفي أخبار التطبيق.', 'Articles for the website and the app: a cover, a title, a body and a category. Published ones show on the website blog and in the app news.') }}</p>
         </div>
         <div class="loc-header-actions">
           <button type="button" class="loc-btn loc-btn-ghost" :disabled="loading" data-testid="blog-refresh" @click="load">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
             {{ tx('تحديث', 'Refresh') }}
           </button>
+          <router-link to="/admin/blog-categories" class="loc-btn loc-btn-ghost" data-testid="blog-categories-link">{{ tx('التصنيفات', 'Categories') }}</router-link>
           <button type="button" class="loc-btn loc-btn-primary" data-testid="blog-add" @click="openCreate">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             {{ tx('مقال جديد', 'New post') }}
@@ -34,6 +35,12 @@
           <option value="">{{ tx('كل الحالات', 'All statuses') }}</option>
           <option value="published">{{ tx('منشور', 'Published') }}</option>
           <option value="draft">{{ tx('مسودة', 'Draft') }}</option>
+          <option value="scheduled">{{ tx('مجدول', 'Scheduled') }}</option>
+          <option value="archived">{{ tx('مؤرشف', 'Archived') }}</option>
+        </select>
+        <select v-model="category" class="loc-select" data-testid="blog-category-filter" :aria-label="tx('التصنيف', 'Category')">
+          <option value="">{{ tx('كل التصنيفات', 'All categories') }}</option>
+          <option v-for="item in categories" :key="item.id" :value="String(item.id)">{{ nameOf(item) }}</option>
         </select>
       </div>
 
@@ -49,16 +56,17 @@
               <tr>
                 <th>{{ tx('الغلاف', 'Cover') }}</th>
                 <th>{{ tx('العنوان', 'Title') }}</th>
+                <th>{{ tx('التصنيف', 'Category') }}</th>
                 <th>{{ tx('تاريخ النشر', 'Date') }}</th>
                 <th>{{ tx('الحالة', 'Status') }}</th>
                 <th class="loc-th-actions">{{ tx('الإجراءات', 'Actions') }}</th>
               </tr>
             </thead>
             <tbody v-if="loading && !posts.length">
-              <tr v-for="n in 3" :key="n" class="loc-skeleton"><td v-for="c in 5" :key="c"><span /></td></tr>
+              <tr v-for="n in 3" :key="n" class="loc-skeleton"><td v-for="c in 6" :key="c"><span /></td></tr>
             </tbody>
             <tbody v-else>
-              <tr v-for="post in visiblePosts" :key="post.id" :class="{ 'is-off': post.status !== 'published' }" :data-testid="`blog-row-${post.slug}`">
+              <tr v-for="post in visiblePosts" :key="post.id" :class="{ 'is-off': post.status !== 'published' }" :data-testid="`blog-row-${post.id}`">
                 <td>
                   <img v-if="safeImage(post.cover_image)" :src="safeImage(post.cover_image)" class="blog-thumb" alt="" loading="lazy" />
                   <span v-else class="blog-thumb is-empty" aria-hidden="true">—</span>
@@ -67,12 +75,13 @@
                   <button type="button" class="blog-title-btn" @click="openEdit(post)">{{ titleOf(post) }}</button>
                   <span class="loc-name-sub" dir="ltr">/blog/{{ post.slug }}</span>
                 </td>
+                <td>{{ post.category ? nameOf(post.category) : '—' }}</td>
                 <td class="blog-date">{{ post.published_at || '—' }}</td>
                 <td>
-                  <label class="loc-switch" :class="{ 'is-busy': pendingId === post.id }" :data-testid="`blog-toggle-${post.slug}`">
+                  <label class="loc-switch" :class="{ 'is-busy': pendingId === post.id }" :data-testid="`blog-toggle-${post.id}`">
                     <input type="checkbox" :checked="post.status === 'published'" :disabled="pendingId === post.id" :aria-label="tx('نشر المقال', 'Publish the post')" @change="togglePublish(post)" />
                     <span class="loc-switch-track" aria-hidden="true"></span>
-                    <span class="loc-switch-text" :class="post.status === 'published' ? 'is-on' : 'is-off'">{{ post.status === 'published' ? tx('منشور', 'Published') : tx('مسودة', 'Draft') }}</span>
+                    <span class="loc-switch-text" :class="post.status === 'published' ? 'is-on' : 'is-off'">{{ statusText(post.status) }}</span>
                   </label>
                 </td>
                 <td>
@@ -80,17 +89,17 @@
                     <a v-if="siteLink(post)" class="loc-icon-btn" :href="siteLink(post)" target="_blank" rel="noopener noreferrer" :title="tx('عرض على الموقع', 'View on the website')">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     </a>
-                    <button type="button" class="loc-icon-btn" :title="tx('تعديل', 'Edit')" :data-testid="`blog-edit-${post.slug}`" @click="openEdit(post)">
+                    <button type="button" class="loc-icon-btn" :title="tx('تعديل', 'Edit')" :data-testid="`blog-edit-${post.id}`" @click="openEdit(post)">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
                     </button>
-                    <button type="button" class="loc-icon-btn is-danger" :title="tx('حذف', 'Delete')" :disabled="pendingId === post.id" :data-testid="`blog-delete-${post.slug}`" @click="remove(post)">
+                    <button type="button" class="loc-icon-btn is-danger" :title="tx('حذف', 'Delete')" :disabled="pendingId === post.id" :data-testid="`blog-delete-${post.id}`" @click="remove(post)">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     </button>
                   </div>
                 </td>
               </tr>
               <tr v-if="!loading && !visiblePosts.length">
-                <td colspan="5">
+                <td colspan="6">
                   <div class="loc-state" data-testid="blog-empty">
                     <template v-if="posts.length">
                       <div class="loc-state-title">{{ tx('لا توجد نتائج', 'No matching posts') }}</div>
@@ -114,7 +123,7 @@
       testid="blog-editor"
       :back-label="tx('المدونة', 'Blog')"
       :title="editing ? tx('تعديل المقال', 'Edit post') : tx('مقال جديد', 'New post')"
-      :subtitle="tx('العنوان مطلوب بالعربي والإنجليزي، والنص مطلوب بالعربي (الإنجليزي اختياري).', 'The title is required in Arabic and English; the body in Arabic (English is optional).')"
+      :subtitle="tx('العنوان والنص مطلوبان بالعربي، والإنجليزي اختياري.', 'The Arabic title and body are required; English is optional.')"
       @back="closeForm"
     >
       <form class="loc-editor" data-testid="blog-form" novalidate @submit.prevent="submit">
@@ -136,7 +145,7 @@
             </div>
 
             <div class="blog-meta">
-              <BilingualField class="loc-field" required :ar="form.title_ar" :en="form.title_en" :invalid-ar="!!fieldError('title_ar')" :invalid-en="!!fieldError('title_en')" testid="blog-title">
+              <BilingualField class="loc-field" required="ar" :ar="form.title_ar" :en="form.title_en" :invalid-ar="!!fieldError('title_ar')" :invalid-en="!!fieldError('title_en')" testid="blog-title">
                 <template #label="{ lang }"><label class="loc-label" :for="`blog-title-${lang}`">{{ tx('عنوان المقال', 'Title') }} <span class="loc-req">*</span></label></template>
                 <template #default="{ lang }">
                   <input v-show="lang === 'ar'" id="blog-title-ar" v-model="form.title_ar" class="loc-input" :class="{ 'is-invalid': fieldError('title_ar') }" dir="rtl" :maxlength="TITLE_MAX + 20" placeholder="مثال: دليلك الكامل لفيتامين د" data-testid="blog-title-ar" />
@@ -148,23 +157,40 @@
 
               <div class="loc-row">
                 <div class="loc-field">
-                  <label class="loc-label" for="blog-slug">{{ tx('رابط المقال', 'Post address') }}</label>
+                  <label class="loc-label" for="blog-slug">{{ tx('رابط المقال (إنجليزي، اختياري)', 'Post address (English, optional)') }}</label>
                   <div class="blog-slug">
                     <span dir="ltr">/blog/</span>
-                    <input id="blog-slug" v-model.trim="form.slug" class="loc-input" :class="{ 'is-invalid': fieldError('slug') }" dir="ltr" placeholder="vitamin-d-guide" data-testid="blog-slug" @input="slugTouched = true" />
+                    <input id="blog-slug" v-model.trim="form.address" class="loc-input" :class="{ 'is-invalid': fieldError('address') }" dir="ltr" placeholder="vitamin-d-guide" data-testid="blog-slug" @input="slugTouched = true" />
                   </div>
-                  <p v-if="fieldError('slug')" class="loc-error" data-testid="blog-slug-error">{{ fieldError('slug') }}</p>
+                  <p v-if="fieldError('address')" class="loc-error" data-testid="blog-slug-error">{{ fieldError('address') }}</p>
                 </div>
                 <div class="loc-field">
                   <label class="loc-label" for="blog-date">{{ tx('تاريخ النشر', 'Publish date') }}</label>
                   <input id="blog-date" v-model="form.published_at" class="loc-input" type="date" data-testid="blog-date" />
+                  <p v-if="fieldError('published_at')" class="loc-error">{{ fieldError('published_at') }}</p>
                 </div>
               </div>
 
-              <label class="loc-switch" data-testid="blog-status">
-                <input type="checkbox" :checked="form.status === 'published'" @change="form.status = $event.target.checked ? 'published' : 'draft'" />
+              <div class="loc-row">
+                <div class="loc-field">
+                  <label class="loc-label" for="blog-category">{{ tx('التصنيف', 'Category') }}</label>
+                  <select id="blog-category" v-model="form.blog_category_id" class="loc-select" data-testid="blog-category">
+                    <option value="">{{ tx('بدون تصنيف', 'No category') }}</option>
+                    <option v-for="item in categories" :key="item.id" :value="String(item.id)">{{ nameOf(item) }}</option>
+                  </select>
+                </div>
+                <div class="loc-field">
+                  <label class="loc-label" for="blog-status">{{ tx('الحالة', 'Status') }}</label>
+                  <select id="blog-status" v-model="form.status" class="loc-select" data-testid="blog-status">
+                    <option v-for="key in BLOG_STATUSES" :key="key" :value="key">{{ statusText(key) }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="loc-switch" data-testid="blog-featured">
+                <input v-model="form.is_featured" type="checkbox" />
                 <span class="loc-switch-track" aria-hidden="true"></span>
-                <span class="loc-switch-text" :class="form.status === 'published' ? 'is-on' : 'is-off'">{{ form.status === 'published' ? tx('منشور على الموقع', 'Published on the website') : tx('مسودة (لا يظهر في الموقع)', 'Draft (not on the website)') }}</span>
+                <span class="loc-switch-text" :class="form.is_featured ? 'is-on' : 'is-off'">{{ tx('مقال مميز', 'Featured post') }}</span>
               </label>
             </div>
           </div>
@@ -186,6 +212,22 @@
             </template>
           </BilingualField>
           <p v-if="fieldError('content_ar')" class="loc-error" data-testid="blog-content-error">{{ fieldError('content_ar') }}</p>
+
+          <details class="blog-seo" data-testid="blog-seo">
+            <summary>{{ tx('إعدادات محركات البحث (اختياري)', 'Search engine settings (optional)') }}</summary>
+            <div class="blog-seo-body">
+              <template v-for="field in SEO_FIELDS" :key="field.key">
+                <BilingualField class="loc-field" :ar="form[`${field.key}_ar`]" :en="form[`${field.key}_en`]" :invalid-ar="!!fieldError(`${field.key}_ar`)" :invalid-en="!!fieldError(`${field.key}_en`)" :testid="`blog-${field.key}`">
+                  <template #label="{ lang }"><label class="loc-label" :for="`blog-${field.key}-${lang}`">{{ tx(field.ar, field.en) }}</label></template>
+                  <template #default="{ lang }">
+                    <input v-show="lang === 'ar'" :id="`blog-${field.key}-ar`" v-model="form[`${field.key}_ar`]" class="loc-input" dir="rtl" :data-testid="`blog-${field.key}-ar`" />
+                    <input v-show="lang === 'en'" :id="`blog-${field.key}-en`" v-model="form[`${field.key}_en`]" class="loc-input" dir="ltr" :data-testid="`blog-${field.key}-en`" />
+                  </template>
+                </BilingualField>
+                <p v-if="fieldError(`${field.key}_ar`) || fieldError(`${field.key}_en`)" class="loc-error">{{ fieldError(`${field.key}_ar`) || fieldError(`${field.key}_en`) }}</p>
+              </template>
+            </div>
+          </details>
         </div>
         <div class="loc-dialog-foot">
           <button type="button" class="loc-btn loc-btn-ghost" @click="closeForm">{{ tx('إلغاء', 'Cancel') }}</button>
@@ -210,7 +252,7 @@ import '../assets/locations.css';
 import { computed, onMounted, ref } from 'vue';
 import blogService, { uploadBlogImage } from '../services/blogService';
 import {
-  EXCERPT_MAX, TITLE_MAX, blogFormFrom, emptyBlogForm, filterPosts, htmlText, slugify, validateBlogForm,
+  BLOG_STATUSES, EXCERPT_MAX, TITLE_MAX, blogFormFrom, emptyBlogForm, filterPosts, htmlText, slugify, validateBlogForm,
 } from '../domain/blog/blogPost';
 import { safeObjectUrl, sanitizeAssetUrl, validateAdminImageFile } from '../utils/adminSecurity';
 
@@ -223,11 +265,23 @@ const loading = ref(false);
 const loadError = ref('');
 const query = ref('');
 const status = ref('');
+const category = ref('');
+const categories = ref([]);
+
+const SEO_FIELDS = [
+  { key: 'meta_title', ar: 'عنوان البحث', en: 'Meta title' },
+  { key: 'meta_description', ar: 'وصف البحث', en: 'Meta description' },
+  { key: 'meta_keywords', ar: 'كلمات البحث', en: 'Keywords' },
+  { key: 'focus_keyword', ar: 'الكلمة المستهدفة', en: 'Focus keyword' },
+];
+const STATUS_TEXT = { draft: ['مسودة', 'Draft'], published: ['منشور', 'Published'], scheduled: ['مجدول', 'Scheduled'], archived: ['مؤرشف', 'Archived'] };
+const statusText = (key) => tx(...(STATUS_TEXT[key] || STATUS_TEXT.draft));
 
 const lang = computed(() => (locale.value === 'en' ? 'en' : 'ar'));
 const titleOf = (post) => (lang.value === 'en' ? post.title_en || post.title_ar : post.title_ar || post.title_en);
+const nameOf = (item) => (lang.value === 'en' ? item.name_en || item.name_ar : item.name_ar || item.name_en);
 const safeImage = (url) => sanitizeAssetUrl(url, '');
-const visiblePosts = computed(() => filterPosts(posts.value, { query: query.value, status: status.value }));
+const visiblePosts = computed(() => filterPosts(posts.value, { query: query.value, status: status.value, category: category.value }));
 const publishedCount = computed(() => posts.value.filter((post) => post.status === 'published').length);
 const siteLink = (post) => (previewUrl.value && post.status === 'published' ? `${previewUrl.value.replace(/\/$/, '')}/blog/${encodeURIComponent(post.slug)}` : '');
 
@@ -242,7 +296,11 @@ const load = async () => {
     loading.value = false;
   }
 };
-onMounted(load);
+// Posts still open and save without the category list.
+const loadCategories = async () => {
+  try { categories.value = await blogService.listCategories(); } catch { categories.value = []; }
+};
+onMounted(() => { load(); loadCategories(); });
 
 // ---- Form
 const showForm = ref(false);
@@ -262,7 +320,7 @@ const REASONS = {
   too_long: () => tx('النص أطول من المسموح', 'Too long'),
   arabic_in_english: () => tx('اكتب هذا الحقل بالإنجليزية فقط (بدون حروف عربية)', 'Use English letters only'),
   invalid: () => tx('حروف صغيرة وأرقام وشرطات فقط، مثل vitamin-d-guide', 'Lower-case letters, digits and dashes only, e.g. vitamin-d-guide'),
-  taken: () => tx('هذا الرابط مستخدم في مقال آخر', 'Another post already uses this address'),
+  future: () => tx('المقال المجدول يحتاج تاريخًا قادمًا', 'A scheduled post needs a future date'),
 };
 const fieldError = (field) => (errors.value[field] ? REASONS[errors.value[field]]?.() || '' : '');
 
@@ -274,13 +332,16 @@ const openCreate = () => {
   editing.value = null; form.value = emptyBlogForm(); resetFormState(); slugTouched.value = false;
   previewCover.value = ''; showForm.value = true;
 };
-const openEdit = (post) => {
-  editing.value = post; form.value = blogFormFrom(post); resetFormState(); slugTouched.value = true;
-  previewCover.value = safeImage(post.cover_image); showForm.value = true;
+const openEdit = async (post) => {
+  // The list may leave the bodies out: the form needs the whole post.
+  let full = post;
+  try { full = await blogService.get(post.id); } catch (error) { notify(errorText(error, tx('تعذر فتح المقال', 'Could not open the post')), 'error'); return; }
+  editing.value = full; form.value = blogFormFrom(full); resetFormState(); slugTouched.value = true;
+  previewCover.value = safeImage(full.cover_image); showForm.value = true;
 };
 const closeForm = () => { if (!saving.value) showForm.value = false; };
 // The address follows the English title until it is edited by hand.
-const autoSlug = () => { if (!slugTouched.value) form.value.slug = slugify(form.value.title_en); };
+const autoSlug = () => { if (!slugTouched.value) form.value.address = slugify(form.value.title_en); };
 
 const pickCover = (event) => {
   const file = event.target.files?.[0];
@@ -288,14 +349,15 @@ const pickCover = (event) => {
   const check = validateAdminImageFile(file);
   if (!check.valid) { notify(check.error, 'error'); event.target.value = ''; return; }
   coverFile.value = file;
+  form.value.remove_cover = false;
   previewCover.value = safeObjectUrl(file, previewCover.value);
 };
 const removeCover = () => {
   previewCover.value = safeObjectUrl(null, previewCover.value);
-  coverFile.value = null; form.value.cover_image = '';
+  coverFile.value = null; form.value.cover_image = ''; form.value.remove_cover = true;
   if (coverInput.value) coverInput.value.value = '';
 };
-const uploadInline = (file) => uploadBlogImage(file, 'blog_inline');
+const uploadInline = (file) => uploadBlogImage(file);
 const onEditorError = (message) => notify(message || tx('تعذر رفع الصورة', 'Could not upload the picture'), 'error');
 
 useEditorRoute({
@@ -307,7 +369,7 @@ useEditorRoute({
   close: () => { showForm.value = false; },
   findItem: async (id) => {
     if (!posts.value.length) await load();
-    return posts.value.find((post) => post.id === id) || null;
+    return posts.value.find((post) => String(post.id) === id) || null;
   },
   notFound: () => notify(tx('المقال غير موجود', 'Post not found'), 'error'),
 });
@@ -315,12 +377,12 @@ useEditorRoute({
 const submit = async () => {
   if (saving.value) return;
   formError.value = '';
-  errors.value = validateBlogForm(form.value, { posts: posts.value, ownId: editing.value?.id });
+  errors.value = validateBlogForm(form.value, { original: editing.value });
   if (Object.keys(errors.value).length) { bilingual.reveal?.(); return; }
   saving.value = true;
   try {
     if (editing.value) {
-      await blogService.update(editing.value.id, form.value, coverFile.value);
+      await blogService.update(editing.value, form.value, coverFile.value);
       notify(tx('تم حفظ المقال', 'Post saved'));
     } else {
       await blogService.create(form.value, coverFile.value);
@@ -329,8 +391,9 @@ const submit = async () => {
     showForm.value = false;
     load();
   } catch (error) {
-    formError.value = error?.code === 'BLOG_NOT_PERSISTED'
-      ? tx('الخادم لم يحفظ المقال. حاول مرة أخرى.', 'The server did not keep the post. Try again.')
+    const errorsFromServer = error.response?.data?.errors;
+    formError.value = errorsFromServer
+      ? errorText({ response: { data: { message: String(Object.values(errorsFromServer)[0]?.[0] || '') } } })
       : errorText(error, tx('تعذر حفظ المقال', 'Could not save the post'));
   } finally {
     saving.value = false;
@@ -394,4 +457,7 @@ const remove = async (post) => {
   .blog-top { grid-template-columns: 1fr; }
   .blog-cover-field { max-width: 360px; }
 }
+.blog-seo { border: 1px solid var(--input-border); border-radius: 10px; padding: 0.75rem 1rem; }
+.blog-seo summary { cursor: pointer; font-weight: 700; font-size: 0.85rem; }
+.blog-seo-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.9rem; }
 </style>

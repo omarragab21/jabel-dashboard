@@ -32,7 +32,7 @@
         </div>
         <div class="stat-card">
           <span class="stat-label">{{ tx('إجمالي الإنفاق', 'Total spent') }}</span>
-          <strong class="stat-value"><bdi dir="ltr">{{ loading ? '…' : formatPrice(stats.totalSpent) }}</bdi> <small>{{ cur }}</small></strong>
+          <strong class="stat-value"><template v-if="loading">…</template><RiyalAmount v-else :value="stats.totalSpent" /></strong>
         </div>
         <div class="stat-card">
           <span class="stat-label">{{ tx('المدينة', 'City') }}</span>
@@ -79,7 +79,7 @@
               <td class="text-start"><router-link class="order-link" :to="{ path: '/admin/orders', query: { search: order.number } }"><bdi dir="ltr">{{ order.number }}</bdi></router-link></td>
               <td><bdi dir="ltr">{{ order.date }}</bdi></td>
               <td>{{ order.itemsCount }}</td>
-              <td><bdi dir="ltr">{{ formatPrice(order.total) }}</bdi> {{ cur }}</td>
+              <td><RiyalAmount :value="order.total" /></td>
               <td><span :class="['order-status', order.status]">{{ order.statusLabel }}</span></td>
             </tr>
           </tbody>
@@ -126,23 +126,23 @@
           <div class="wallet-cards" data-testid="wallet-cards">
             <div class="wallet-card balance">
               <span class="stat-label">{{ tx('الرصيد الحالي', 'Current balance') }}</span>
-              <strong class="stat-value" data-testid="wallet-balance"><bdi dir="ltr">{{ formatPrice(wallet.balance) }}</bdi> <small>{{ cur }}</small></strong>
+              <strong class="stat-value" data-testid="wallet-balance"><RiyalAmount :value="wallet.balance" /></strong>
             </div>
             <div class="wallet-card">
               <span class="stat-label">{{ tx('مبالغ مرتجعات معلّقة', 'Pending refunds') }}</span>
-              <strong class="stat-value" data-testid="wallet-pending"><bdi dir="ltr">{{ formatPrice(wallet.pendingRefunds) }}</bdi> <small>{{ cur }}</small></strong>
+              <strong class="stat-value" data-testid="wallet-pending"><RiyalAmount :value="wallet.pendingRefunds" /></strong>
             </div>
             <div class="wallet-card">
               <span class="stat-label">{{ tx('إجمالي الإيداعات', 'Total deposited') }}</span>
-              <strong class="stat-value" data-testid="wallet-deposited"><bdi dir="ltr">{{ formatPrice(wallet.totalDeposited) }}</bdi> <small>{{ cur }}</small></strong>
+              <strong class="stat-value" data-testid="wallet-deposited"><RiyalAmount :value="wallet.totalDeposited" /></strong>
             </div>
             <div class="wallet-card">
               <span class="stat-label">{{ tx('إجمالي المصروف', 'Total spent') }}</span>
-              <strong class="stat-value" data-testid="wallet-spent"><bdi dir="ltr">{{ formatPrice(wallet.totalSpent) }}</bdi> <small>{{ cur }}</small></strong>
+              <strong class="stat-value" data-testid="wallet-spent"><RiyalAmount :value="wallet.totalSpent" /></strong>
             </div>
             <div class="wallet-card">
               <span class="stat-label">{{ tx('إجمالي المسترد', 'Total refunded') }}</span>
-              <strong class="stat-value" data-testid="wallet-refunded"><bdi dir="ltr">{{ formatPrice(wallet.totalRefunded) }}</bdi> <small>{{ cur }}</small></strong>
+              <strong class="stat-value" data-testid="wallet-refunded"><RiyalAmount :value="wallet.totalRefunded" /></strong>
             </div>
           </div>
 
@@ -175,7 +175,7 @@
                     <span v-if="row.settledFromPending" class="settled-tag" data-testid="wallet-row-settled" :title="tx('أُضيف للرصيد بعد أن كان استردادًا معلّقًا', 'Added to the balance after being a pending refund')">✓ {{ tx('تمت التسوية', 'Settled') }}</span>
                   </td>
                   <td>
-                    <span :class="['amount', row.direction]" data-testid="wallet-row-amount"><bdi dir="ltr">{{ amountSign(row) }}{{ formatPrice(row.amount) }}</bdi> {{ cur }}</span>
+                    <span :class="['amount', row.direction]" data-testid="wallet-row-amount"><RiyalAmount :value="row.amount" :prefix="amountSign(row)" /></span>
                     <small v-if="row.direction === 'pending'" class="amount-note">{{ tx('لم يُضف للرصيد', 'Not in the balance') }}</small>
                   </td>
                   <td><bdi dir="ltr">{{ formatPrice(row.balanceBefore) }}</bdi></td>
@@ -224,7 +224,7 @@
               </td>
               <td>{{ item.categoryName || '—' }}</td>
               <td>
-                <bdi dir="ltr">{{ formatPrice(item.price) }} {{ cur }}</bdi>
+                <RiyalAmount :value="item.price" />
                 <del v-if="item.hasDiscount && item.originalPrice > item.price" class="wish-old"><bdi dir="ltr">{{ formatPrice(item.originalPrice) }}</bdi></del>
               </td>
               <td><bdi dir="ltr">{{ item.date || '—' }}</bdi></td>
@@ -268,6 +268,7 @@
 <script setup>
 import ColumnPicker from '../components/ColumnPicker.vue';
 import WalletTransactionDialog from '../components/WalletTransactionDialog.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';

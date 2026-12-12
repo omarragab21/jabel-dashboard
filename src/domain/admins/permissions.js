@@ -33,6 +33,7 @@ export const PERMISSION_GROUPS = [
     label: ['الكتالوج والمخزون', 'Catalog & inventory'],
     modules: [
       { key: 'categories', route: '/admin/categories', label: ['أقسام المنتجات', 'Product categories'], actions: READ_ONLY },
+      { key: 'brands', route: '/admin/brands', label: ['العلامات التجارية', 'Brands'], actions: READ_ONLY },
       { key: 'products', route: '/admin/products', label: ['المنتجات (والمخزون مع التقارير)', 'Products (and stock with reports)'], actions: READ_ONLY },
       { key: 'attributes', route: '/admin/attributes', label: ['خصائص المنتجات', 'Product attributes'], actions: READ_ONLY },
     ],
@@ -53,9 +54,10 @@ export const PERMISSION_GROUPS = [
     label: ['التسويق', 'Marketing'],
     modules: [
       { key: 'discount_codes', route: '/admin/discounts', label: ['أكواد الخصم', 'Discount codes'], actions: READ_ONLY },
-      { key: 'discounts', route: '/admin/offers', label: ['إدارة العروض والخصومات', 'Offers & discounts'], actions: READ_ONLY },
-      { key: 'offers', route: '/admin/offers', label: ['الباقات (عروض إضافية)', 'Bundles (extra offers)'], actions: READ_ONLY },
+      { key: 'offers', route: '/admin/offers', label: ['إدارة العروض', 'Offers'], actions: READ_ONLY },
+      { key: 'discounts', route: '/admin/discount-rules', label: ['قواعد الخصم', 'Discount rules'], actions: READ_ONLY },
       { key: 'sliders', route: '/admin/sliders', label: ['البانرات الرئيسية', 'Homepage Banners'], actions: READ_ONLY },
+      { key: 'blog', route: '/admin/blog', label: ['المدونة وتصنيفاتها', 'Blog and categories'], actions: READ_ONLY },
     ],
   },
   {
@@ -109,14 +111,14 @@ export const ROLE_PRESETS = {
     discount_codes: 'all', discounts: 'all', reports: 'all',
   }),
   catalog_manager: preset({
-    overview: 'all', categories: 'all', products: 'all', attributes: 'all', reviews: 'all',
+    overview: 'all', categories: 'all', brands: 'all', products: 'all', attributes: 'all', reviews: 'all',
   }),
   inventory_manager: preset({
     overview: 'all', products: 'all', orders: 'all', returns: 'all', locations: 'all',
   }),
   marketing_manager: preset({
     overview: 'all', discount_codes: 'all', discounts: 'all', offers: 'all', sliders: 'all', customers: 'all', products: 'all',
-    settings: 'all', site_images: 'all', new_paper_lines: 'all',
+    blog: 'all', settings: 'all', site_images: 'all', new_paper_lines: 'all',
   }),
   customer_support: preset({
     overview: 'all', orders: 'all', returns: 'all', customers: 'all', reviews: 'all', contacts: 'all',

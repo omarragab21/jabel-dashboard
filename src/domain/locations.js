@@ -11,6 +11,8 @@
 //   branch { city_id*, area_id*, name_en*, name_ar*, description_en, description_ar, lat (-90..90), lang (-180..180), is_active }
 // `lang` is the backend's name for the longitude.
 
+import { ownEnglish } from '../utils/englishFallback.js';
+
 const ARABIC_LETTERS = /[؀-ۿ]/;
 
 const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
@@ -119,7 +121,7 @@ export const emptyBranchForm = () => ({ ...emptyText, city_id: '', area_id: '', 
 
 const textForm = (item) => ({
   name_ar: item?.translations?.ar?.name || '',
-  name_en: item?.translations?.en?.name || '',
+  name_en: ownEnglish(item?.translations?.en?.name, item?.translations?.ar?.name),
   description_ar: item?.translations?.ar?.description || '',
   description_en: item?.translations?.en?.description || '',
   is_active: item ? item.is_active !== false : true,
@@ -161,8 +163,7 @@ const MAX_NAME = 255;
 const validateText = (form, errors) => {
   if (!text(form.name_ar)) errors.name_ar = 'required';
   else if (text(form.name_ar).length > MAX_NAME) errors.name_ar = 'too_long';
-  if (!text(form.name_en)) errors.name_en = 'required';
-  else if (text(form.name_en).length > MAX_NAME) errors.name_en = 'too_long';
+  if (text(form.name_en).length > MAX_NAME) errors.name_en = 'too_long';
   else if (hasArabicLetters(form.name_en)) errors.name_en = 'arabic_in_english';
   if (hasArabicLetters(form.description_en)) errors.description_en = 'arabic_in_english';
   return errors;

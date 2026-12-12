@@ -117,14 +117,14 @@
       testid="news-line-editor"
       :back-label="tx('شريط الأخبار', 'News bar')"
       :title="editing ? tx('تعديل الخبر', 'Edit news line') : tx('إضافة خبر', 'Add news line')"
-      :subtitle="tx('النص مطلوب بالعربي والإنجليزي.', 'The text is required in Arabic and English.')"
+      :subtitle="tx('النص مطلوب بالعربي، والإنجليزي اختياري.', 'The Arabic text is required; English is optional.')"
       @back="closeForm"
     >
       <form class="loc-editor" data-testid="news-line-form" novalidate @submit.prevent="submit">
         <div class="loc-dialog-body">
           <div v-if="formError" class="loc-banner" role="alert" data-testid="news-line-form-error">{{ formError }}</div>
 
-          <BilingualField class="loc-field" required :ar="form.description_ar" :en="form.description_en" :invalid-ar="!!fieldError('description_ar')" :invalid-en="!!fieldError('description_en')" testid="news-line-text">
+          <BilingualField class="loc-field" required="ar" :ar="form.description_ar" :en="form.description_en" :invalid-ar="!!fieldError('description_ar')" :invalid-en="!!fieldError('description_en')" testid="news-line-text">
             <template #label="{ lang }"><label class="loc-label" :for="`news-line-text-${lang}`">{{ tx('نص الخبر', 'News text') }} <span class="loc-req">*</span></label></template>
             <template #default="{ lang }">
               <textarea v-show="lang === 'ar'" id="news-line-text-ar" v-model="form.description_ar" class="loc-textarea" :class="{ 'is-invalid': fieldError('description_ar') }" dir="rtl" rows="2" maxlength="1000" placeholder="نصائح صيدلانية موثوقة..." data-testid="news-line-text-ar"></textarea>

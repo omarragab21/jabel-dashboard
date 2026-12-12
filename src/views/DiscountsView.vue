@@ -33,6 +33,14 @@
         </svg>
         <input type="text" v-model="searchQuery" :placeholder="tx('البحث عن كود...', 'Search for a code...')" class="search-input" data-testid="search" />
       </div>
+      <div class="status-filter">
+        <select v-model="statusFilter" class="status-select" :aria-label="tx('الحالة', 'Status')" data-testid="codes-status-filter">
+          <option value="">{{ tx('كل الحالات', 'All statuses') }}</option>
+          <option value="active">{{ tx('نشط', 'Active') }}</option>
+          <option value="paused">{{ tx('متوقف', 'Paused') }}</option>
+          <option value="expired">{{ tx('منتهي', 'Expired') }}</option>
+        </select>
+      </div>
     </div>
 
     <!-- Table -->
@@ -70,8 +78,8 @@
                   </button>
                 </div>
               </td>
-              <td class="muted">{{ formatType(offer.type) }}</td>
-              <td class="value-cell">{{ formatValue(offer) }}</td>
+              <td class="muted">{{ formatType(calculationOf(offer).type) }}</td>
+              <td class="value-cell" data-testid="code-value">{{ formatValue(calculationOf(offer)) }}</td>
               <td>{{ offer.minimum_amount ? formatMoney(offer.minimum_amount) : '—' }}</td>
               <td class="col-used">
                 <div class="usage">
@@ -117,11 +125,21 @@
         <form @submit.prevent="submitForm" class="offer-form">
           <fieldset class="form-fieldset" :disabled="isView">
             <div class="form-grid">
+              <div class="form-group span-all">
+                <label class="form-label" for="dc-rule">{{ tx('قاعدة خصم محفوظة (اختياري)', 'Saved discount rule (optional)') }}</label>
+                <div class="select-wrapper">
+                  <select id="dc-rule" v-model="form.discount_id" class="form-control" data-testid="dc-rule">
+                    <option value="">{{ tx('بدون: أحدد القيمة هنا', 'None: set the value here') }}</option>
+                    <option v-for="rule in rules" :key="rule.id" :value="String(rule.id)">#{{ rule.id }} · {{ ruleLabel(rule, cur) }}</option>
+                  </select>
+                  <svg class="select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </div>
+              </div>
               <div class="form-group">
                 <label class="form-label" for="dc-code">{{ tx('الكود', 'Code') }}</label>
                 <input id="dc-code" type="text" v-model="form.code" class="form-control ltr-text code-input" autocomplete="off" required />
               </div>
-              <div class="form-group">
+              <div v-if="!form.discount_id" class="form-group">
                 <label class="form-label" for="dc-value">{{ tx('قيمة الخصم', 'Discount value') }}</label>
                 <div class="input-unit">
                   <input id="dc-value" type="number" step="0.01" min="0.01" :max="form.type === 'percentage' ? 100 : undefined" v-model="form.value" class="form-control" required />
@@ -129,7 +147,7 @@
                 </div>
               </div>
 
-              <div class="form-group">
+              <div v-if="!form.discount_id" class="form-group">
                 <label class="form-label" for="dc-type">{{ tx('نوع الخصم', 'Discount type') }}</label>
                 <div class="select-wrapper">
                   <select id="dc-type" v-model="form.type" class="form-control">
@@ -148,7 +166,7 @@
               </div>
 
               <!-- Only a percentage discount has a ceiling; a fixed amount is its own maximum. -->
-              <div v-if="form.type === 'percentage'" class="form-group" data-testid="dc-max-discount">
+              <div v-if="form.type === 'percentage' && !form.discount_id" class="form-group" data-testid="dc-max-discount">
                 <label class="form-label" for="dc-maxd">{{ tx('الحد الأقصى للخصم', 'Maximum discount') }}</label>
                 <div class="input-unit">
                   <input id="dc-maxd" type="number" step="0.01" min="0" v-model="form.max_discount" class="form-control" />
@@ -179,6 +197,8 @@
                   <svg class="select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                 </div>
               </div>
+              <label class="form-group dc-check"><input type="checkbox" v-model="form.is_public" data-testid="dc-public" /> <span>{{ tx('يظهر للعملاء (كود عام)', 'Shown to customers (public code)') }}</span></label>
+              <label class="form-group dc-check"><input type="checkbox" v-model="form.can_combine_with_offers" data-testid="dc-combine" /> <span>{{ tx('يُستخدم مع العروض', 'Can be used together with offers') }}</span></label>
             </div>
           </fieldset>
 
@@ -238,11 +258,13 @@ import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { localizeMessage } from '../utils/uiMessages';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';
-import { apiErrorMessage } from '../utils/apiMessage';
+import { formatMoneyText } from '../utils/money';
+import { apiErrorMessage, serverMessage } from '../utils/apiMessage';
 import { ref, computed, onMounted } from 'vue';
 import { useAdminText } from '../composables/useAdminText';
 import adminCatalogService from '../application/adminCatalogService';
 import { toDiscountPayload } from '../domain/catalog/adminCatalog';
+import { ruleLabel } from '../domain/offers/offers';
 import { useDragReorder } from '../composables/useDragReorder';
 import DragHandle from '../components/DragHandle.vue';
 import { sortByOrder, positionChanges, orderPersisted, applyPositions } from '../domain/reorder';
@@ -258,7 +280,13 @@ const { cur } = useCurrencyLabel();
 // States
 const offers = ref([]);
 const loading = ref(false);
+const rules = ref([]);
+// An admin without the discount-rules permission simply gets no rules to pick.
+const fetchRules = async () => {
+  try { rules.value = await adminCatalogService.listDiscountRules({ per_page: 100 }); } catch { rules.value = []; }
+};
 const searchQuery = ref('');
+const statusFilter = ref('');
 const isSubmitting = ref(false);
 
 // Modals
@@ -288,7 +316,10 @@ const initialForm = {
     end_date: '',
     no_end_date: false,
     min_order_enabled: false,
-    is_active: true
+    is_active: true,
+    discount_id: '',
+    is_public: true,
+    can_combine_with_offers: false
 };
 const form = ref({ ...initialForm });
 
@@ -298,7 +329,8 @@ const alertType = ref('success');
 
 // Utils
 const formatPrice = (p) => Number(p).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const formatMoney = (p) => `${formatPrice(p)} ${cur.value}`;
+// Same text as RiyalAmount (QA 2026-12-12, item 9).
+const formatMoney = (p) => formatMoneyText(p, cur.value);
 const formatDate = (d) => {
     if (!d) return '-';
     if (d.length <= 10) return d;
@@ -319,6 +351,9 @@ const formatType = (t) => {
     };
     return map[t] ? tx(...map[t]) : t;
 };
+
+// A code linked to a saved rule is worth what the rule says, whatever its own type and value hold.
+const calculationOf = (code) => rules.value.find((rule) => String(rule.id) === String(code.discount_id)) || code;
 
 const formatValue = (offer) => {
     if (offer.type === 'percentage') return formatPrice(offer.value) + '%';
@@ -360,6 +395,7 @@ const fetchOffers = async ({ silent = false, strict = false } = {}) => {
 
 onMounted(() => {
   fetchOffers();
+  fetchRules();
 });
 
 // Filtering
@@ -368,6 +404,7 @@ const sortedOffers = computed(() => sortByOrder(offers.value, 'sort_order'));
 
 const filteredOffers = computed(() => {
   return sortedOffers.value.filter(o => {
+    if (statusFilter.value && o.status !== statusFilter.value) return false;
     const q = searchQuery.value.toLowerCase().trim();
     if (!q) return true;
     return [o.code, o.name_i18n?.ar, o.name_i18n?.en, o.name, o.description]
@@ -396,7 +433,7 @@ const reorderCodes = async (list) => {
 };
 
 const drag = useDragReorder({
-  canDrag: computed(() => !String(searchQuery.value || '').trim() && offers.value.length > 1),
+  canDrag: computed(() => !String(searchQuery.value || '').trim() && !statusFilter.value && offers.value.length > 1),
   siblings: () => sortedOffers.value,
   onReorder: reorderCodes,
 });
@@ -425,6 +462,9 @@ const toForm = (offer) => {
         min_order_value: offer.minimum_amount ?? '',
         max_discount: offer.max_discount ?? '',
         max_uses: offer.max_uses ?? '',
+        discount_id: offer.discount_id ? String(offer.discount_id) : '',
+        is_public: offer.is_public !== false && offer.is_public !== 0,
+        can_combine_with_offers: Boolean(offer.can_combine_with_offers),
         // formatDate shows "-" for a missing date; the form needs an empty value.
         start_date: offer.start_date ? formatDate(offer.start_date) : '',
         end_date: offer.end_date ? formatDate(offer.end_date) : '',
@@ -473,8 +513,10 @@ useEditorRoute({
 const validateOfferForm = (f) => {
     const value = Number(f.value);
     if (!String(f.code || '').trim()) return 'كود الخصم مطلوب';
-    if (!Number.isFinite(value) || value <= 0) return 'قيمة الخصم يجب أن تكون أكبر من صفر';
-    if (f.type === 'percentage' && value > 100) return 'نسبة الخصم لا يمكن أن تتجاوز 100%';
+    if (!f.discount_id) {
+        if (!Number.isFinite(value) || value <= 0) return 'قيمة الخصم يجب أن تكون أكبر من صفر';
+        if (f.type === 'percentage' && value > 100) return 'نسبة الخصم لا يمكن أن تتجاوز 100%';
+    }
     if (!f.start_date) return 'تاريخ البدء مطلوب';
     if (f.end_date && f.start_date && f.end_date < f.start_date) return 'تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء';
     const limits = [['min_order_value', 'الحد الأدنى للطلب'], ...(f.type === 'percentage' ? [['max_discount', 'الحد الأقصى للخصم']] : [])];
@@ -509,13 +551,7 @@ const submitForm = async () => {
         showFormModal.value = false;
         fetchOffers();
     } catch (error) {
-        const errorData = error.response?.data;
-        let msg = errorData?.message || 'فشل حفظ البيانات';
-        if (errorData?.errors) {
-            // Pick first validation error if exists
-            const firstErr = Object.values(errorData.errors)[0][0];
-            msg = firstErr;
-        }
+        const msg = serverMessage(error, 'فشل حفظ البيانات');
         triggerAlert(msg, 'error');
     } finally {
         isSubmitting.value = false;
@@ -579,6 +615,9 @@ const bulkActions = computed(() => [
 .search-icon { position: absolute; right: 1rem; color: #6b7280; pointer-events: none; }
 .search-input { width: 100%; box-sizing: border-box; padding: 0.7rem 2.9rem 0.7rem 1rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 0.85rem; outline: none; background: #fff; }
 .search-input:focus { border-color: #660033; }
+.status-filter { display: flex; flex: 0 1 170px; }
+.status-select { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font-family: inherit; font-size: 0.85rem; color: #1f2937; outline: none; }
+.status-select:focus { border-color: #660033; }
 
 /* Table */
 .table-container { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
@@ -587,6 +626,15 @@ const bulkActions = computed(() => [
 .data-table th { font-size: 0.75rem; font-weight: 700; color: #6b7280; background: #fff; }
 .data-table td { font-size: 0.82rem; color: #1f2937; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
+/* The actions stay in view when the table is wider than the screen (they are its far left in Arabic). */
+.data-table th.col-actions, .data-table td.col-actions { position: sticky; inset-inline-end: 0; background: #fff; box-shadow: 0 0 8px -6px rgba(0,0,0,0.35); }
+.data-table .data-row:hover td.col-actions { background: #f3f4f6; }
+@media (max-width: 1440px) {
+  .data-table th, .data-table td { padding-inline: 0.5rem; }
+}
+@media (max-width: 1300px) {
+  .data-table th, .data-table td { padding-inline: 0.35rem; font-size: 0.74rem; }
+}
 .col-drag { width: 44px; text-align: center; padding-inline: 0.4rem !important; }
 .data-row:hover td { background: #fafafa; }
 .state-row td { text-align: center; color: #6b7280; padding: 2.5rem; }
@@ -676,4 +724,7 @@ const bulkActions = computed(() => [
   .form-footer-btns { justify-content: stretch; }
   .form-footer-btns button { flex: 1; }
 }
+.span-all { grid-column: 1 / -1; }
+.form-group.dc-check { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; color: #374151; cursor: pointer; }
+.dc-check input { width: 16px; height: 16px; accent-color: #660033; }
 </style>

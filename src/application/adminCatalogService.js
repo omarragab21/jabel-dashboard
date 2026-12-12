@@ -1,14 +1,17 @@
+import { translationsFromReads } from '../domain/catalog/productLanguages.js';
 import tijaraAdminApi from '../infrastructure/api/tijaraAdminApi';
+import { readAllPages } from '../utils/pagination';
+import { toFinancialReport } from '../domain/reports/financialReport';
 import {
   dataFromResponse,
   listFromResponse,
   toAttribute,
   toCategory,
   toDiscountCode,
-  toOffer,
   toProduct,
-  toPromotion,
 } from '../domain/catalog/adminCatalog';
+import { toDiscountRule, toOffer } from '../domain/offers/offers';
+import { toBrand } from '../domain/brands/brands';
 import { couponAnnouncement } from '../domain/notifications/couponNotice';
 
 // Tells everyone (site + dashboard) through Firestore. Loaded on demand and never allowed to break the save.
@@ -24,16 +27,7 @@ const MAX_PAGES = 50;
 // Laravel paginates these collections (categories: 10/page). Walk every page
 // so nothing is hidden from the admin. The admin lists explicitly request all
 // statuses; the UI applies the selected status filter after normalization.
-const mapList = async (request, mapper, params = {}) => {
-  const first = await request({ ...params, page: 1 });
-  const items = [...listFromResponse(first.data)];
-  const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
-  for (let page = 2; page <= lastPage; page += 1) {
-    const next = await request({ ...params, page });
-    items.push(...listFromResponse(next.data));
-  }
-  return items.map(mapper);
-};
+const mapList = async (request, mapper, params = {}) => (await readAllPages(request, params, { maxPages: MAX_PAGES })).map(mapper);
 const mapData = (request, mapper) => request().then((response) => mapper(dataFromResponse(response.data)));
 
 export const adminCatalogService = {
@@ -51,16 +45,7 @@ export const adminCatalogService = {
   })),
   // The categories endpoint does not include products_count. Collect every
   // product page so CategoriesView can calculate authoritative counters.
-  listAllProducts: async (params = {}) => {
-    const first = await tijaraAdminApi.listProducts({ ...params, page: 1 });
-    const items = [...listFromResponse(first.data)];
-    const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
-    for (let page = 2; page <= lastPage; page += 1) {
-      const next = await tijaraAdminApi.listProducts({ ...params, page });
-      items.push(...listFromResponse(next.data));
-    }
-    return items.map(toProduct);
-  },
+  listAllProducts: async (params = {}) => (await readAllPages(tijaraAdminApi.listProducts, params, { maxPages: MAX_PAGES })).map(toProduct),
   createProduct: async (payload, files) => {
     const product = await mapData(() => tijaraAdminApi.createProduct(payload, files), toProduct);
     if (product?.id && product.is_active !== false) {
@@ -76,6 +61,12 @@ export const adminCatalogService = {
   },
   updateProduct: (id, payload, files) => mapData(() => tijaraAdminApi.updateProduct(id, payload, files), toProduct),
   getProduct: (id) => mapData(() => tijaraAdminApi.getProduct(id), toProduct),
+  // The product with its Arabic and English texts, for the editor.
+  getProductInBothLanguages: async (id) => {
+    const [arabic, english] = (await Promise.all(['ar', 'en'].map((lang) => tijaraAdminApi.getProduct(id, lang))))
+      .map((response) => dataFromResponse(response.data));
+    return toProduct({ ...arabic, translations: arabic?.translations?.en?.name ? arabic.translations : translationsFromReads(arabic, english) });
+  },
   deleteProduct: tijaraAdminApi.deleteProduct,
   bulkProductAction: tijaraAdminApi.bulkProductAction,
 
@@ -85,6 +76,10 @@ export const adminCatalogService = {
   updateVariant: (productId, variantId, payload, files) => mapData(() => tijaraAdminApi.updateVariant(productId, variantId, payload, files), (value) => value),
   deleteVariant: tijaraAdminApi.deleteVariant,
 
+  // QA 2026-12-12 (item 3): products carry no sales figure, so the products screen's «إجمالي المبيعات» card summed
+  // nothing and showed 0. It now reads the same number as التقارير المالية: gross_sales, over all time.
+  totalSales: ({ start, end }) => tijaraAdminApi.getFinancialReport({ start_date: start, end_date: end })
+    .then((response) => toFinancialReport(response.data?.data ?? response.data).summary.gross),
   listAttributes: () => mapList(tijaraAdminApi.listAttributes, toAttribute),
   createAttribute: (payload) => mapData(() => tijaraAdminApi.createAttribute(payload), toAttribute),
   updateAttribute: (id, payload) => mapData(() => tijaraAdminApi.updateAttribute(id, payload), toAttribute),
@@ -106,35 +101,21 @@ export const adminCatalogService = {
   getDiscountCode: (id) => mapData(() => tijaraAdminApi.getDiscountCode(id), toDiscountCode),
   deleteDiscountCode: tijaraAdminApi.deleteDiscountCode,
 
+  // العروض
+  // Brands: every page of the (paginated) list, and the single-brand calls.
+  listBrands: (params = {}) => mapList(tijaraAdminApi.listBrands, toBrand, { per_page: 100, ...params }),
+  getBrand: (id) => mapData(() => tijaraAdminApi.getBrand(id), toBrand),
+  createBrand: (payload, logo = null) => mapData(() => tijaraAdminApi.createBrand(payload, logo), toBrand),
+  updateBrand: (id, payload, logo = null) => mapData(() => tijaraAdminApi.updateBrand(id, payload, logo), toBrand),
+  toggleBrandStatus: (id) => tijaraAdminApi.toggleBrandStatus(id),
+  deleteBrand: (id) => tijaraAdminApi.deleteBrand(id),
   listOffers: (params = {}) => mapList(tijaraAdminApi.listOffers, toOffer, params),
-  createOffer: async (payload, image) => {
-    const offer = await mapData(() => tijaraAdminApi.createOffer(payload, image), toOffer);
-    if (offer?.id && offer.is_active !== false) {
-      announce({
-        type: 'offer',
-        title: { ar: 'عرض جديد', en: 'New offer' },
-        body: { ar: offer.name_i18n?.ar || offer.name, en: offer.name_i18n?.en || offer.name },
-        link: `/offers?offer=${encodeURIComponent(offer.id)}`,
-        adminLink: '/admin/offers',
-      });
-    }
-    return offer;
-  },
-  updateOffer: (id, payload, image) => mapData(() => tijaraAdminApi.updateOffer(id, payload, image), toOffer),
+  // The list may not carry the offer's products, so the edit form reads the offer itself.
   getOffer: (id) => mapData(() => tijaraAdminApi.getOffer(id), toOffer),
-  // The offers page (إدارة العروض): the API's discounts.
-  listPromotions: (params = {}) => mapList(tijaraAdminApi.listDiscounts, toPromotion, params),
-  // The list does not carry the chosen products, so the edit form reads the offer itself.
-  getPromotion: async (id) => {
-    const { data: body } = await tijaraAdminApi.getDiscount(id);
-    const raw = body?.discount || body?.data || body || {};
-    return toPromotion({ ...raw, products: raw.products ?? body?.products });
-  },
-  createPromotion: async (payload, image = null) => {
-    const { data: body } = await tijaraAdminApi.createDiscount(payload, image);
-    const offer = toPromotion(body?.discount || body?.data || body || {});
+  createOffer: async (payload, image = null) => {
+    const offer = await mapData(() => tijaraAdminApi.createOffer(payload, image), toOffer);
     // A new, active offer is announced to the customers (site bell + toast).
-    if (offer.id && payload.is_active === 'true') {
+    if (offer?.id && payload.is_active !== false) {
       announce({
         type: 'offer',
         title: { ar: 'عرض جديد', en: 'New offer' },
@@ -145,23 +126,18 @@ export const adminCatalogService = {
     }
     return offer;
   },
-  updatePromotion: (id, payload, image = null) => tijaraAdminApi.updateDiscount(id, payload, image),
-  // Add or remove some products of an offer without resending its whole product list.
-  attachPromotionProducts: (id, productIds) => tijaraAdminApi.attachDiscountProducts(id, [...new Set(productIds.map(Number))]),
-  detachPromotionProducts: (id, productIds) => tijaraAdminApi.detachDiscountProducts(id, [...new Set(productIds.map(Number))]),
-  togglePromotion: (id) => tijaraAdminApi.toggleDiscountStatus(id),
-  deletePromotion: (id) => tijaraAdminApi.deleteDiscount(id),
-  // Every order, newest first (the endpoint pages 20 at a time), to count how often the offers were used.
-  listOrdersForUsage: async () => {
-    const first = await tijaraAdminApi.listOrders({ page: 1 });
-    const orders = [...listFromResponse(first.data)];
-    const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
-    for (let page = 2; page <= lastPage; page += 1) {
-      orders.push(...listFromResponse((await tijaraAdminApi.listOrders({ page })).data));
-    }
-    return orders;
-  },
-  deleteOffer: tijaraAdminApi.deleteOffer,
+  updateOffer: (id, payload, image = null) => tijaraAdminApi.updateOffer(id, payload, image),
+  toggleOffer: (id) => tijaraAdminApi.toggleOfferStatus(id),
+  deleteOffer: (id) => tijaraAdminApi.deleteOffer(id),
+  attachOfferProducts: (id, productIds) => tijaraAdminApi.attachOfferProducts(id, [...new Set(productIds.map(Number))]),
+  detachOfferProducts: (id, productIds) => tijaraAdminApi.detachOfferProducts(id, [...new Set(productIds.map(Number))]),
+
+  // قواعد الخصم
+  listDiscountRules: (params = {}) => mapList(tijaraAdminApi.listDiscounts, toDiscountRule, params),
+  createDiscountRule: (payload) => tijaraAdminApi.createDiscount(payload),
+  updateDiscountRule: (id, payload) => tijaraAdminApi.updateDiscount(id, payload),
+  toggleDiscountRule: (id) => tijaraAdminApi.toggleDiscountStatus(id),
+  deleteDiscountRule: (id) => tijaraAdminApi.deleteDiscount(id),
 };
 
 export default adminCatalogService;

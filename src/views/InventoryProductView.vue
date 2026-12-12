@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -67,18 +68,23 @@ const loadProduct = async () => {
   }
 };
 
+// Only the newest request fills the table: a slower, older one must not put back the history from before a change.
+let historyRun = 0;
 const loadHistory = async () => {
   const query = toMovementQuery({ ...filters.value, page: page.value });
   if (!query) return;
+  const run = historyRun += 1;
   historyLoading.value = true;
   historyError.value = false;
   try {
-    report.value = await adminInventoryService.productMovements(selectedId.value || productId.value, query);
+    const loaded = await adminInventoryService.productMovements(selectedId.value || productId.value, query);
+    if (run === historyRun) report.value = loaded;
   } catch (error) {
+    if (run !== historyRun) return;
     if (error?.response?.status === 404) notFound.value = true;
     else historyError.value = true;
   } finally {
-    historyLoading.value = false;
+    if (run === historyRun) historyLoading.value = false;
   }
 };
 
@@ -246,11 +252,11 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
               <option value="in">{{ tx('وارد فقط', 'In only') }}</option>
               <option value="out">{{ tx('صادر فقط', 'Out only') }}</option>
             </select>
-            <input v-model="filters.from" type="date" lang="en-GB" :aria-label="tx('من', 'From')" data-testid="detail-from" />
-            <input v-model="filters.to" type="date" lang="en-GB" :aria-label="tx('إلى', 'To')" data-testid="detail-to" />
+            <DateInput v-model="filters.from" :aria-label="tx('من', 'From')" data-testid="detail-from" />
+            <DateInput v-model="filters.to" :aria-label="tx('إلى', 'To')" data-testid="detail-to" />
           </div>
         </div>
-        <div v-if="rangeInvalid" class="range-error" role="alert" data-testid="detail-range-error">{{ tx('تاريخ البداية لازم يكون قبل تاريخ النهاية', 'The start date must be before the end date') }}</div>
+        <div v-if="rangeInvalid" class="range-error" role="alert" data-testid="detail-range-error">{{ tx('يجب أن يكون تاريخ البداية قبل تاريخ النهاية', 'The start date must be before the end date') }}</div>
         <div class="col-toolbar"><ColumnPicker table-key="inventory-product-movements" /></div>
         <div class="table-scroll">
           <table class="data-table" data-col-key="inventory-product-movements">
@@ -362,7 +368,7 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
 .history-head h2 { margin: 0; font-size: 0.95rem; font-weight: 800; color: #111827; display: flex; align-items: center; gap: 0.45rem; }
 .count { background: #f6e9ef; color: #660033; border-radius: 999px; padding: 0 0.55rem; font-size: 0.74rem; }
 .history-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.history-filters select, .history-filters input { height: 38px; padding: 0 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 0.8rem; background: #fff; }
+.history-filters select, .history-filters input, .history-filters .date-input { box-sizing: border-box; height: 38px; padding: 0 0.6rem; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 0.8rem; background: #fff; }
 .range-error { margin: 0.8rem 1.1rem 0; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 0.55rem 0.9rem; font-size: 0.8rem; font-weight: 600; }
 .table-scroll { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; }
@@ -395,6 +401,10 @@ onMounted(async () => { await loadProduct(); loadHistory(); });
   .header-actions { width: 100%; }
   .header-actions .btn { flex: 1; justify-content: center; }
   .history-filters { width: 100%; }
-  .history-filters select, .history-filters input { flex: 1; min-width: 0; }
+  .history-filters select, .history-filters input, .history-filters .date-input { flex: 1; min-width: 0; }
 }
+/* A large amount shrinks with its card, and the currency drops under it before anything is cut off. */
+.stat-card { container-type: inline-size; min-width: 0; }
+.stat-value { font-size: clamp(1.05rem, 8.5cqi, 1.45rem); }
+.stat-value :deep(.amount-with-currency) { flex-wrap: wrap; row-gap: 0; }
 </style>

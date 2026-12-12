@@ -22,9 +22,7 @@ const routes = [
       { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/DashboardView.vue') },
       ...editorRoutes('categories', 'Categories', () => import('../views/CategoriesView.vue')),
-      // DISABLED until the backend ships this API (staging answers 404 and it is not in the Postman collection).
-      // The page code is kept; uncomment the route to bring it back.
-      // ...editorRoutes('brands', 'Brands', () => import('../views/BrandsView.vue')),
+      ...editorRoutes('brands', 'Brands', () => import('../views/BrandsView.vue')),
       // Attributes: the attribute form and the value form each have their own page.
       ...(() => {
         const attributesView = () => import('../views/AttributesView.vue');
@@ -33,6 +31,8 @@ const routes = [
           ...editorRoutes('attributes', 'Attributes', attributesView),
           { path: 'attributes/values/new', name: 'AttributeValueNew', component: attributesView, meta },
           { path: 'attributes/values/:id/edit', name: 'AttributeValueEdit', component: attributesView, meta },
+          // QA 2026-12-12: /admin/attributes/:id/values was a 404. It opens that attribute's values.
+          { path: 'attributes/:id(\\d+)/values', name: 'AttributeValues', component: attributesView, meta },
         ];
       })(),
       // The add / edit pages are views of the products screen with their own URL (refresh keeps you on them).
@@ -50,14 +50,11 @@ const routes = [
       { path: 'customers/:id', name: 'CustomerDetail', component: () => import('../views/CustomerDetailView.vue') },
       // Keep the old URL as a compatibility redirect, but use the Tijara
       // discount-codes screen/API as the single Admin destination.
-      // HIDDEN for now (discount codes / أكواد الخصم): no route, so /admin/discounts and /admin/coupons open the
-      // not-found page. The page code is kept; uncomment these two lines and the menu entry in AppLayout to bring it back.
-      // { path: 'coupons', redirect: '/admin/discounts' },
-      // ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
-      // HIDDEN for now (offers management): no route, so /admin/offers and /admin/promotions open the not-found page.
-      // The page code is kept; uncomment these two lines and the menu entry in AppLayout to bring it back.
-      // ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
-      // { path: 'promotions', redirect: '/admin/offers' },
+      { path: 'coupons', redirect: '/admin/discounts' },
+      ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
+      ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
+      ...editorRoutes('discount-rules', 'DiscountRules', () => import('../views/DiscountRulesView.vue')),
+      { path: 'promotions', redirect: '/admin/offers' },
       { path: 'payments', name: 'Payments', component: () => import('../views/PaymentsView.vue') },
       // Removed/unfinished pages (collector, driver notifications, bundles, dynamic pages, articles)
       // intentionally have no route: opening them directly falls through to the not-found page.
@@ -67,10 +64,9 @@ const routes = [
       ...editorRoutes('admins', 'Admins', () => import('../views/AdminsView.vue')),
       { path: 'profile', name: 'Profile', component: () => import('../views/ProfileView.vue') },
       ...editorRoutes('sliders', 'Sliders', () => import('../views/SlidersView.vue')),
-      // المدونة: posts with a cover and an HTML body (stored in the site settings until /v1/dashboard/blogs exists).
-      // HIDDEN for now: no route, so /admin/blog opens the not-found page. The page code is kept; uncomment this line
-      // and the menu entry in AppLayout to bring it back.
-      // ...editorRoutes('blog', 'Blog', () => import('../views/BlogView.vue')),
+      // المدونة: posts and their categories (/v1/dashboard/blog-posts, /blog-categories).
+      ...editorRoutes('blog', 'Blog', () => import('../views/BlogView.vue')),
+      ...editorRoutes('blog-categories', 'BlogCategories', () => import('../views/BlogCategoriesView.vue')),
       // HIDDEN for now (branches): no route, the page code is kept. Uncomment this line and the menu entry to bring it back.
       // ...editorRoutes('branches', 'Branches', () => import('../views/BranchesView.vue')),
       // DISABLED: /dashboard/topics and /dashboard/permissions/{id} are not in the Postman collection (staging answers 404).

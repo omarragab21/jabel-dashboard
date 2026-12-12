@@ -4,6 +4,7 @@ import { normalizePreviewUrl, useSitePreview } from '../composables/useSitePrevi
 import { localizeMessage } from '../utils/uiMessages';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
+import SafeImage from '../components/SafeImage.vue';
 import { useI18n } from 'vue-i18n';
 import api from '../config/axios';
 import settingsService from '../services/settingsService';
@@ -374,7 +375,7 @@ const aboutSectionStatus = (section) => {
     if (ar && en) return { tone: 'shown', label: tx('ظاهر في الموقع', 'Shown on the site') };
     if (ar) return { tone: 'partial', label: tx('ظاهر بالعربية فقط — الإنجليزية فارغة', 'Arabic only — English is empty') };
     if (en) return { tone: 'partial', label: tx('ظاهر بالإنجليزية فقط — العربية فارغة', 'English only — Arabic is empty') };
-    return { tone: 'hidden', label: tx('مخفي من الموقع — العنوان والوصف فاضيين', 'Hidden — no title or description') };
+    return { tone: 'hidden', label: tx('مخفي من الموقع — العنوان والوصف فارغان', 'Hidden — no title or description') };
 };
 const aboutSectionHasContent = (section) => [section.titleAr, section.titleEn, section.contentAr, section.contentEn]
     .some((key) => filled(settings.value[key])) || Boolean(settingsImageSource(section.image));
@@ -628,7 +629,7 @@ const triggerAlert = (message, type = 'success') => {
         <!-- Site settings: name + description -->
         <div v-if="section === 'general'" class="tab-pane fade-in">
             <div class="form-grid">
-                <BilingualField class="form-group" required :ar="settings.site_name_ar" :en="settings.site_name_en" testid="site-name">
+                <BilingualField class="form-group" required="ar" :ar="settings.site_name_ar" :en="settings.site_name_en" testid="site-name">
                     <template #label><label>{{ tx('اسم الموقع', 'Site name') }} <span class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.site_name_ar" dir="rtl" placeholder="اسم الموقع بالعربي" data-testid="site-name-ar" />
@@ -653,7 +654,7 @@ const triggerAlert = (message, type = 'success') => {
                     <label>{{ tx('رابط الموقع', 'Website link') }}</label>
                     <div class="preview-url-field">
                         <span class="preview-url-icon"><svg width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><path fill="currentColor" d="M579.8 267.7c56.5-56.5 56.5-148 0-204.5c-50-50-128.8-56.5-186.3-15.4l-1.6 1.1c-14.4 10.3-17.7 30.3-7.4 44.6s30.3 17.7 44.6 7.4l1.6-1.1c32.1-22.9 76-19.3 103.8 8.6c31.5 31.5 31.5 82.5 0 114L422.3 334.8c-31.5 31.5-82.5 31.5-114 0c-27.9-27.9-31.5-71.8-8.6-103.8l1.1-1.6c10.3-14.4 6.9-34.4-7.4-44.6s-34.4-6.9-44.6 7.4l-1.1 1.6C206.5 251.2 213 330 263 380c56.5 56.5 148 56.5 204.5 0L579.8 267.7zM60.2 244.3c-56.5 56.5-56.5 148 0 204.5c50 50 128.8 56.5 186.3 15.4l1.6-1.1c14.4-10.3 17.7-30.3 7.4-44.6s-30.3-17.7-44.6-7.4l-1.6 1.1c-32.1 22.9-76 19.3-103.8-8.6C74 372 74 321 105.5 289.5L217.7 177.2c31.5-31.5 82.5-31.5 114 0c27.9 27.9 31.5 71.8 8.6 103.9l-1.1 1.6c-10.3 14.4-6.9 34.4 7.4 44.6s34.4 6.9 44.6-7.4l1.1-1.6C433.5 260.8 427 182 377 132c-56.5-56.5-148-56.5-204.5 0L60.2 244.3z"/></svg></span>
-                        <input type="url" v-model="settings.site_preview_url" :placeholder="tx('مثال: https://example.com', 'e.g. https://example.com')" :dir="settings.site_preview_url ? 'ltr' : tx('rtl', 'ltr')" :class="{ 'ltr-input': settings.site_preview_url }" data-testid="site-preview-url" />
+                        <input type="url" v-model="settings.site_preview_url" :placeholder="tx('مثال: https://example.com', 'e.g. https://example.com')" dir="ltr" class="url-input" data-testid="site-preview-url" />
                         <a
                             v-if="normalizePreviewUrl(settings.site_preview_url)"
                             class="preview-url-open"
@@ -742,7 +743,7 @@ const triggerAlert = (message, type = 'success') => {
         <!-- Address & working hours -->
         <div v-if="section === 'location'" class="tab-pane fade-in">
             <div class="form-grid">
-                <BilingualField class="form-group full-width" required :ar="settings.address_ar" :en="settings.address_en" testid="address">
+                <BilingualField class="form-group full-width" required="ar" :ar="settings.address_ar" :en="settings.address_en" testid="address">
                     <template #label><label>{{ tx('العنوان', 'Address') }} <span class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <textarea v-show="lang === 'ar'" v-model="settings.address_ar" rows="2" dir="rtl" placeholder="المملكة الأردنية الهاشمية - عمّان" data-testid="address-ar"></textarea>
@@ -753,14 +754,14 @@ const triggerAlert = (message, type = 'success') => {
                 <div class="form-group full-width">
                     <small class="field-hint">{{ tx('ساعات العمل وساعات الجمعة تظهر في فوتر الموقع وصفحة «تواصل معنا». اكتب اليوم والوقت معًا مثل: السبت - الخميس: 9:00 ص - 10:00 م', 'Working hours and Friday hours show in the website footer and the Contact page. Write the day and time together, e.g. Saturday - Thursday: 9:00 AM - 10:00 PM') }}</small>
                 </div>
-                <BilingualField class="form-group full-width" required :ar="settings.working_hours_ar" :en="settings.working_hours_en" testid="working-hours">
+                <BilingualField class="form-group full-width" required="ar" :ar="settings.working_hours_ar" :en="settings.working_hours_en" testid="working-hours">
                     <template #label><label>{{ tx('ساعات العمل', 'Working hours') }} <span class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.working_hours_ar" dir="rtl" placeholder="السبت - الخميس: 9:00 ص - 10:00 م" data-testid="working-hours-ar" />
                         <input v-show="lang === 'en'" type="text" v-model="settings.working_hours_en" dir="ltr" placeholder="Saturday - Thursday: 9:00 AM - 10:00 PM" class="ltr-input" data-testid="working-hours-en" />
                     </template>
                 </BilingualField>
-                <BilingualField class="form-group full-width" required :ar="settings.friday_hours_ar" :en="settings.friday_hours_en" testid="friday-hours">
+                <BilingualField class="form-group full-width" required="ar" :ar="settings.friday_hours_ar" :en="settings.friday_hours_en" testid="friday-hours">
                     <template #label><label>{{ tx('ساعات يوم الجمعة', 'Friday hours') }} <span class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.friday_hours_ar" dir="rtl" placeholder="الجمعة: 4:00 م - 10:00 م" data-testid="friday-hours-ar" />
@@ -1108,8 +1109,7 @@ const triggerAlert = (message, type = 'success') => {
                     </div>
                     <div class="about-image-card">
                         <div class="about-image-preview-frame">
-                            <img v-if="aboutImagePreview(aboutHeroField.key)" :src="aboutImagePreview(aboutHeroField.key)" :alt="aboutHeroField.label" />
-                            <span v-else>{{ tx('لا توجد صورة مرفوعة', 'No image uploaded') }}</span>
+                            <SafeImage :src="aboutImagePreview(aboutHeroField.key)" :alt="aboutHeroField.label" caption eager />
                         </div>
                         <div class="about-image-card-actions">
                             <div class="upload-btn-wrapper">
@@ -1151,8 +1151,7 @@ const triggerAlert = (message, type = 'success') => {
                             
                         </div>
                         <div class="about-image-preview-frame">
-                            <img v-if="aboutImagePreview(section.image)" :src="aboutImagePreview(section.image)" :alt="`Section ${section.number}`" />
-                            <span v-else>{{ tx('لا توجد صورة مرفوعة', 'No image uploaded') }}</span>
+                            <SafeImage :src="aboutImagePreview(section.image)" :alt="`Section ${section.number}`" caption />
                         </div>
                         <div class="about-image-card-actions">
                             <div class="upload-btn-wrapper">
@@ -1224,7 +1223,7 @@ const triggerAlert = (message, type = 'success') => {
 .settings-page { font-family: 'IBM Plex Sans Arabic', sans-serif; direction: inherit; }
 
 /* Breadcrumbs */
-.breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #9ca3af; }
+.breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #6b7280; }
 .breadcrumb svg { transform: rotate(180deg); color: #d1d5db; }
 .breadcrumb .active { color: #660033; font-weight: 700; }
 
@@ -1262,6 +1261,12 @@ const triggerAlert = (message, type = 'success') => {
 .preview-url-field { display: flex; align-items: center; gap: 10px; }
 .preview-url-icon { display: inline-flex; color: #660033; flex-shrink: 0; }
 .preview-url-field input { flex: 1; min-width: 0; }
+/* QA 2026-12-12 (item 12): a link always reads left to right; in Arabic it starts on the right like the other fields
+   instead of jumping from one side to the other as soon as something is typed. */
+.url-input { direction: ltr; text-align: left; }
+[dir="rtl"] .url-input, :global([dir="rtl"]) .url-input { text-align: right; }
+.url-input::placeholder { direction: rtl; }
+:global([dir="ltr"]) .url-input::placeholder { direction: ltr; }
 .preview-url-open { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: #660033; color: #fff; font-weight: 700; font-size: 0.85rem; text-decoration: none; white-space: nowrap; }
 .preview-url-open:hover { background: #4d0026; }
 .about-settings-stack { display: flex; flex-direction: column; gap: 22px; }
@@ -1285,11 +1290,11 @@ const triggerAlert = (message, type = 'success') => {
 .about-image-card { min-width: 0; border: 1px solid #edf0f4; border-radius: 14px; padding: 14px; background: #fafbfc; }
 .about-image-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .about-image-card-header label { color: #1f2937; font-size: 0.84rem; font-weight: 800; }
-.about-image-card-header span { color: #9ca3af; font-size: 0.7rem; direction: ltr; }
+.about-image-card-header span { color: #6b7280; font-size: 0.7rem; direction: ltr; }
 .about-image-preview-frame { height: 180px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: #eef1f5; color: #9ca3af; font-size: 0.78rem; }
 .about-image-preview-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .about-image-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
-.about-image-card-actions > span { color: #9ca3af; font-size: 0.72rem; direction: ltr; }
+.about-image-card-actions > span { color: #6b7280; font-size: 0.72rem; direction: ltr; }
 
 .form-group label { display: block; font-weight: 700; font-size: 0.9rem; color: #374151; margin-bottom: 10px; text-align: right; }
 .form-group input, .form-group textarea { width: 100%; padding: 14px 18px; border: 1px solid #f3f4f6; border-radius: 12px; outline: none; transition: 0.3s; font-family: inherit; font-size: 0.95rem; background: #fafafa; color: #1f2937; }
@@ -1307,7 +1312,7 @@ const triggerAlert = (message, type = 'success') => {
 .toggle-row { display: flex; align-items: center; justify-content: space-between; background: #f9fafb; padding: 16px 20px; border-radius: 14px; border: 1px solid #f3f4f6; gap: 1rem; }
 .toggle-info { display: flex; flex-direction: column; gap: 3px; }
 .toggle-title { font-weight: 700; font-size: 0.92rem; color: #1f2937; }
-.toggle-hint { font-size: 0.78rem; color: #9ca3af; }
+.toggle-hint { font-size: 0.78rem; color: #6b7280; }
 .toggle-switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; }
 .toggle-switch input { opacity: 0; width: 0; height: 0; }
 .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: #e5e7eb; border-radius: 28px; transition: 0.3s; }
@@ -1322,7 +1327,7 @@ const triggerAlert = (message, type = 'success') => {
 .logo-preview-box.dark { background: #1f2937; }
 .logo-preview-box.small { width: 60px; height: 60px; }
 .status-options { display: grid; gap: 12px; margin-top: 8px; }
-.status-option { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1.5px solid #e5e7eb; border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.status-option { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1.5px solid #e5e7eb; border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
 .status-option input { position: absolute; opacity: 0; pointer-events: none; }
 .status-option:hover { border-color: #c9c4cf; }
 .status-option:focus-within { box-shadow: 0 0 0 3px rgba(102, 0, 51, 0.15); }
@@ -1337,7 +1342,7 @@ const triggerAlert = (message, type = 'success') => {
 .field-hint { display: block; margin-top: 4px; color: #6b7280; font-size: 0.76rem; line-height: 1.5; }
 
 .upload-info p { margin: 0 0 8px; color: #4b5563; font-size: 0.85rem; font-weight: 600; }
-.upload-info span { font-size: 0.75rem; color: #9ca3af; }
+.upload-info span { font-size: 0.75rem; color: #6b7280; }
 
 .upload-btn-wrapper { position: relative; overflow: hidden; display: inline-block; margin: 10px 0; }
 .btn-outline-upload { border: 1px solid #e5e7eb; background: white; color: #374151; padding: 8px 18px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; cursor: pointer; }

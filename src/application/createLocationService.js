@@ -1,22 +1,17 @@
 // The cities / areas / branches service, built on any object with the tijaraAdminApi location calls
 // (so node tests can pass a fake API). Lists walk every page: the API pages by 15 by default.
-import { dataFromResponse, listFromResponse } from '../domain/catalog/adminCatalog.js';
+import { dataFromResponse } from '../domain/catalog/adminCatalog.js';
 import {
   toArea, toAreaPayload, toBranch, toBranchPayload, toCity, toCityPayload, toggledActive,
 } from '../domain/locations.js';
+import { readAllPages } from '../utils/pagination.js';
 
 export const PER_PAGE = 100;
 export const MAX_PAGES = 50;
 
 export const createLocationService = (api) => {
   const listAll = async (request, mapper, params = {}) => {
-    const first = await request({ per_page: PER_PAGE, ...params, page: 1 });
-    const rows = [...listFromResponse(first?.data)];
-    const lastPage = Math.min(Number(first?.data?.meta?.last_page) || 1, MAX_PAGES);
-    for (let page = 2; page <= lastPage; page += 1) {
-      const next = await request({ per_page: PER_PAGE, ...params, page });
-      rows.push(...listFromResponse(next?.data));
-    }
+    const rows = await readAllPages(request, { per_page: PER_PAGE, ...params }, { maxPages: MAX_PAGES });
     // The same row on two pages (a row added while paging) is kept once.
     const seen = new Set();
     const items = [];

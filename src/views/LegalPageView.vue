@@ -31,19 +31,19 @@ const titles = computed(() => ({
 const bannerMeta = computed(() => ({
     privacy: {
         heading: tx('إشعار ملفات تعريف الارتباط', 'Cookies notice'),
-        hint: tx('الصندوق الأزرق أعلى الصفحة، وفيه سويتش «مُفعّل» يتحكم في إرسال بيانات التحليلات للزائر. لو تركت الكل فاضياً يتشال الصندوق والسويتش من الموقع.', 'The blue box at the top of the page, with the «Enabled» switch that lets the visitor allow or stop analytics. If you leave everything empty, the box and its switch are removed from the website.'),
+        hint: tx('الصندوق الأزرق أعلى الصفحة، ويحتوي على مفتاح «مُفعّل» يتيح للزائر السماح بإرسال بيانات التحليلات أو إيقافه. إذا تُركت جميع الحقول فارغة، يُزال الصندوق والمفتاح من الموقع.', 'The blue box at the top of the page, with the «Enabled» switch that lets the visitor allow or stop analytics. If you leave everything empty, the box and its switch are removed from the website.'),
     },
     terms: {
         heading: tx('التنبيه القانوني', 'Legal alert'),
-        hint: tx('الصندوق الأحمر أعلى الصفحة. لو تركت الكل فاضياً يتشال من الموقع.', 'The red box at the top of the page. If you leave everything empty, it is removed from the website.'),
+        hint: tx('الصندوق الأحمر أعلى الصفحة. إذا تُركت جميع الحقول فارغة، يُزال الصندوق من الموقع.', 'The red box at the top of the page. If you leave everything empty, it is removed from the website.'),
     },
     returns: {
         heading: tx('تنبيه أعلى الصفحة', 'Notice at the top'),
-        hint: tx('صندوق معلومات أعلى الصفحة. لو تركت الكل فاضياً يتشال من الموقع.', 'An info box at the top of the page. If you leave everything empty, it is removed from the website.'),
+        hint: tx('صندوق معلومات أعلى الصفحة. إذا تُركت جميع الحقول فارغة، يُزال الصندوق من الموقع.', 'An info box at the top of the page. If you leave everything empty, it is removed from the website.'),
     },
     faq: {
         heading: tx('تنبيه أعلى الصفحة', 'Notice at the top'),
-        hint: tx('صندوق معلومات أعلى الصفحة. لو تركت الكل فاضياً يتشال من الموقع.', 'An info box at the top of the page. If you leave everything empty, it is removed from the website.'),
+        hint: tx('صندوق معلومات أعلى الصفحة. إذا تُركت جميع الحقول فارغة، يُزال الصندوق من الموقع.', 'An info box at the top of the page. If you leave everything empty, it is removed from the website.'),
     },
 }[pageId.value]));
 
@@ -129,7 +129,7 @@ const moveSection = (index, step) => {
 };
 const removeSection = async (index) => {
     const ok = await dialog.confirm(
-        isQa.value ? tx('سيتم حذف هذا السؤال وجوابه من الصفحة عند الحفظ.', 'This question and its answer will be removed from the page when you save.') : tx('سيتم حذف هذا القسم من الصفحة عند الحفظ.', 'This section will be removed from the page when you save.'),
+        isQa.value ? tx('سيتم حذف هذا السؤال وإجابته من الصفحة عند الحفظ.', 'This question and its answer will be removed from the page when you save.') : tx('سيتم حذف هذا القسم من الصفحة عند الحفظ.', 'This section will be removed from the page when you save.'),
         { type: 'error', title: isQa.value ? tx(`حذف السؤال ${index + 1}؟`, `Delete question ${index + 1}?`) : tx(`حذف القسم ${index + 1}؟`, `Delete section ${index + 1}?`), confirmText: isQa.value ? tx('حذف السؤال', 'Delete question') : tx('حذف القسم', 'Delete section') },
     );
     if (ok) page.value.sections.splice(index, 1);
@@ -148,8 +148,8 @@ const validate = () => {
     if (heroIssue === 'COLOR_INVALID') return tx('صورة الغلاف: اللون غير صالح، اكتب كود لون مثل #0F172A أو اخترْه من المربع', 'Cover: the color is not valid, type a code like #0F172A or pick it from the box');
     if (heroIssue) return tx('اختر نوع الغلاف: صورة أو لون', 'Choose the cover type: image or color');
     if (!page.value.sections.length) return isQa.value ? tx('أضف سؤالاً واحداً على الأقل', 'Add at least one question') : tx('أضف قسماً واحداً على الأقل', 'Add at least one section');
-    const bad = page.value.sections.findIndex((s) => [s.title_ar, s.title_en, s.text_ar, s.text_en].some((v) => !String(v || '').trim()));
-    if (bad >= 0) return isQa.value ? tx(`السؤال ${bad + 1}: السؤال والجواب مطلوبان بالعربي والإنجليزي`, `Question ${bad + 1}: the question and answer are required in Arabic and English`) : tx(`القسم ${bad + 1}: العنوان والنص مطلوبان بالعربي والإنجليزي`, `Section ${bad + 1}: title and text are required in Arabic and English`);
+    const bad = page.value.sections.findIndex((s) => [s.title_ar, s.text_ar].some((v) => !String(v || '').trim()));
+    if (bad >= 0) return isQa.value ? tx(`السؤال ${bad + 1}: السؤال والجواب مطلوبان بالعربي`, `Question ${bad + 1}: the Arabic question and answer are required`) : tx(`القسم ${bad + 1}: العنوان والنص مطلوبان بالعربي`, `Section ${bad + 1}: the Arabic title and text are required`);
     return '';
 };
 
@@ -304,7 +304,7 @@ const save = async () => {
         </div>
       </section>
 
-      <button type="button" class="ghost-btn add-btn" @click="addSection" data-testid="legal-add-section">+ {{ isQa ? tx('إضافة سؤال وجوابه', 'Add question & answer') : tx('إضافة قسم', 'Add section') }}</button>
+      <button type="button" class="ghost-btn add-btn" @click="addSection" data-testid="legal-add-section">+ {{ isQa ? tx('إضافة سؤال وإجابة', 'Add question & answer') : tx('إضافة قسم', 'Add section') }}</button>
     </div>
 
     <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />

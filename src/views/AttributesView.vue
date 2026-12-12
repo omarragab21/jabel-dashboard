@@ -114,7 +114,7 @@
     >
       <div class="form-modal editor-form">
         <form class="value-form" novalidate @submit.prevent="submitAttribute">
-          <BilingualField class="form-group" required :ar="attributeForm.name_ar" :en="attributeForm.name_en" testid="attribute-name">
+          <BilingualField class="form-group" required="ar" :ar="attributeForm.name_ar" :en="attributeForm.name_en" testid="attribute-name">
             <template #label="{ lang }">
               <label class="form-label" :for="`attribute-name-${lang}`">{{ tx('الاسم', 'Name') }} *</label>
             </template>
@@ -137,7 +137,7 @@
       testid="attribute-value-editor"
       :back-label="tx('خصائص المنتجات', 'Product Attributes')"
       :title="(isEditingValue ? tx('تعديل قيمة خاصية', 'Edit Attribute Value') : tx('إضافة قيمة جديدة', 'Add New Value')) + (selectedAttribute ? ' — ' + attributeName(selectedAttribute) : '')"
-      :subtitle="tx('أدخل اسم القيمة بالعربي والإنجليزي ليتم حفظها في الـ API', 'Enter the Arabic and English value names to save them to the API')"
+      :subtitle="tx('اسم القيمة بالعربي مطلوب، والإنجليزي اختياري', 'The Arabic value name is required; English is optional')"
       @back="closeValueModal"
     >
       <div class="form-modal editor-form">
@@ -162,11 +162,11 @@
               <input type="text" v-model="valueForm.color" class="form-control color-text-input" placeholder="#660033 / rgb(102, 0, 51)" dir="ltr" />
               <input type="color" :value="valueColor || '#000000'" class="color-picker-input" @input="valueForm.color = $event.target.value" />
             </div>
-            <span class="help-text">{{ valueColor ? tx('هذه القيمة لون، وستظهر كدائرة لون.', 'This value is a color and will show as a color circle.') : tx('لو كتبت كود لون (Hex أو RGB) تظهر القيمة كدائرة لون، وغير ذلك تُحفظ كما هي.', 'Type a color code (Hex or RGB) to show a color circle; anything else is saved as typed.') }}</span>
+            <span class="help-text">{{ valueColor ? tx('هذه القيمة لون، وستظهر كدائرة لون.', 'This value is a color and will show as a color circle.') : tx('إذا كتبت رمز لون (Hex أو RGB) تظهر القيمة كدائرة لون، وإلا تُحفظ كما كُتبت.', 'Type a color code (Hex or RGB) to show a color circle; anything else is saved as typed.') }}</span>
           </div>
 
           <!-- Bilingual Value Names -->
-          <BilingualField class="form-group" required :ar="valueForm.name_ar" :en="valueForm.name_en" testid="value-name">
+          <BilingualField class="form-group" required="ar" :ar="valueForm.name_ar" :en="valueForm.name_en" testid="value-name">
             <template #label="{ lang }">
               <label class="form-label" :for="`value-name-${lang}`">{{ tx('اسم القيمة', 'Value name') }} <span class="req">*</span></label>
             </template>
@@ -252,6 +252,7 @@
 </template>
 
 <script setup>
+import { ownEnglish } from '../utils/englishFallback';
 import BulkActionBar from '../components/BulkActionBar.vue';
 import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
@@ -264,7 +265,8 @@ import { provideBilingualForm } from '../composables/useBilingualForm';
 import { hasText } from '../utils/bilingualText';
 import { localizeMessage } from '../utils/uiMessages';
 import { apiErrorMessage } from '../utils/apiMessage';
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useDialog } from '../composables/useDialog';
 const appDialog = useDialog();
 import { useI18n } from 'vue-i18n';
@@ -373,7 +375,7 @@ const openEditAttributeModal = (attr) => {
   editingAttributeId.value = attr.id;
   attributeForm.value = {
     name_ar: attr.translations?.ar?.name || attr.name || '',
-    name_en: attr.translations?.en?.name || attr.name || '',
+    name_en: ownEnglish(attr.translations?.en?.name || attr.name, attr.translations?.ar?.name || attr.name),
     // Kept as it is: the type is no longer chosen by hand.
     type: attr.type === 'color' ? 'color' : 'text',
   };
@@ -390,9 +392,9 @@ const closeAttributeModal = () => { showAttributeModal.value = false; };
 
 const submitAttribute = async () => {
   // The form has no browser "required" check (a hidden language input would block it), so check here.
-  if (!hasText(attributeForm.value.name_ar) || !hasText(attributeForm.value.name_en)) {
+  if (!hasText(attributeForm.value.name_ar)) {
     bilingual.reveal();
-    triggerAlert(tx('اسم الخاصية بالعربي والإنجليزي مطلوب', 'The attribute name is required in Arabic and English'), 'error');
+    triggerAlert(tx('اسم الخاصية بالعربي مطلوب', 'The Arabic attribute name is required'), 'error');
     return;
   }
   isSubmitting.value = true;
@@ -404,7 +406,7 @@ const submitAttribute = async () => {
       await productAttributeService.create({
         ...attributeFields,
         label_ar: attributeFields.label_ar || `اختر ${attributeFields.name_ar}`,
-        label_en: attributeFields.label_en || `Select ${attributeFields.name_en}`,
+        label_en: attributeFields.label_en || `Select ${attributeFields.name_en || attributeFields.name_ar}`,
       });
     }
     const wasEdit = Boolean(editingAttributeId.value);
@@ -424,9 +426,9 @@ const submitValue = async () => {
   try {
     const nameAr = String(valueForm.value.name_ar || '').trim();
     const nameEn = String(valueForm.value.name_en || '').trim();
-    if (!hasText(nameAr) || !hasText(nameEn)) {
+    if (!hasText(nameAr)) {
       bilingual.reveal();
-      triggerAlert('اسم القيمة بالعربي والإنجليزي مطلوب', 'error');
+      triggerAlert('اسم القيمة بالعربي مطلوب', 'error');
       return;
     }
     const payload = { ...valueForm.value, name_ar: nameAr, name_en: nameEn, label: nameAr };
@@ -445,7 +447,7 @@ const submitValue = async () => {
     if (parseColorCode(payload.color) && attr.type !== 'color') {
       await productAttributeService.update(attr.id, {
         name_ar: attr.translations?.ar?.name || attr.name || '',
-        name_en: attr.translations?.en?.name || attr.name || '',
+        name_en: ownEnglish(attr.translations?.en?.name || attr.name, attr.translations?.ar?.name || attr.name),
         type: 'color',
       }).catch(() => {});
     }
@@ -468,7 +470,9 @@ const openManageModal = (attr) => {
 const closeManageModal = () => {
   showManageModal.value = false;
   selectedAttribute.value = null;
+  if (route.name === 'AttributeValues') router.replace('/admin/attributes');
 };
+
 
 const editValueItem = (val) => {
   // Can open the form over the manage modal
@@ -478,7 +482,7 @@ const editValueItem = (val) => {
   currentEditValueId.value = val.id;
   valueForm.value = {
     name_ar: val.name_ar || val.translations?.ar?.name || val.label || '',
-    name_en: val.name_en || val.translations?.en?.name || val.label || '',
+    name_en: ownEnglish(val.name_en || val.translations?.en?.name || val.label, val.name_ar || val.translations?.ar?.name || val.label),
     label: val.label || '',
     color: val.color || '',
     is_active: val.is_active
@@ -492,6 +496,21 @@ const editValueItem = (val) => {
 const loadAttributes = async () => { if (!attributes.value.length) await fetchAttributes(); };
 const attributeById = (id) => attributes.value.find((attr) => String(attr.id) === String(id)) || null;
 const attributeOfValue = (valueId) => attributes.value.find((attr) => (attr.values || []).some((val) => String(val.id) === String(valueId))) || null;
+
+// /admin/attributes/:id/values (a link or a refresh) opens the values of that attribute.
+const route = useRoute();
+const router = useRouter();
+watch(() => (route.name === 'AttributeValues' ? String(route.params.id) : ''), async (id) => {
+  if (!id) return;
+  await loadAttributes();
+  const attr = attributeById(id);
+  if (attr) {
+    openManageModal(attr);
+  } else {
+    triggerAlert(tx('الخاصية غير موجودة', 'Attribute not found'), 'error');
+    router.replace('/admin/attributes');
+  }
+}, { immediate: true });
 
 useEditorRoute({
   base: '/admin/attributes',
@@ -755,12 +774,12 @@ const bulkActions = computed(() => [
   width: 28px; height: 28px;
   border-radius: 6px; border: none; background: transparent;
   display: flex; align-items: center; justify-content: center;
-  cursor: pointer; color: #9ca3af; transition: all 0.2s;
+  cursor: pointer; color: #4b5563; transition: all 0.2s;
 }
 .action-btn:hover { background: #f3f4f6; color: #111827; }
 .action-btn.add-value-btn { color: #660033; }
 .action-btn.add-value-btn:hover { background: #f3f4f6; color: #660033; }
-.view-btn { color: #f59e0b; }
+.view-btn { color: #b45309; }
 .view-btn:hover { background: #fef3c7; color: #d97706; }
 .delete-btn { color: #dc2626; }
 .delete-btn:hover { background: #fef2f2; color: #b91c1c; }

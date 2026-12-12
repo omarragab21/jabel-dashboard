@@ -4,6 +4,7 @@
 // Request body (multipart): description_ar*, description_en*, link, is_active (1/0), image_file, delete_image (1).
 // The resource is read defensively: the text may come as description_ar / description_en, as
 // translations.{ar,en}.description, or only as the localized `description`.
+import { ownEnglish } from '../utils/englishFallback.js';
 import { parseNewsItems } from './newsBar.js';
 
 const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
@@ -49,7 +50,7 @@ export const emptyNewsLineForm = () => ({ description_ar: '', description_en: ''
 
 export const newsLineFormFrom = (line) => ({
   description_ar: text(line?.description_ar),
-  description_en: text(line?.description_en),
+  description_en: ownEnglish(text(line?.description_en), text(line?.description_ar)),
   link: text(line?.link),
   is_active: line?.is_active !== false,
   delete_image: false,
@@ -62,8 +63,7 @@ const LINK = /^https?:\/\/[^\s/]+\.[^\s]+$/i;
 export const validateNewsLineForm = (form = {}) => {
   const errors = {};
   if (!text(form.description_ar)) errors.description_ar = 'required';
-  if (!text(form.description_en)) errors.description_en = 'required';
-  else if (ARABIC_LETTERS.test(form.description_en)) errors.description_en = 'arabic_in_english';
+  if (ARABIC_LETTERS.test(text(form.description_en))) errors.description_en = 'arabic_in_english';
   if (text(form.description_ar).length > 1000) errors.description_ar = 'too_long';
   if (text(form.description_en).length > 1000) errors.description_en = 'too_long';
   if (text(form.link) && !LINK.test(text(form.link))) errors.link = 'invalid';

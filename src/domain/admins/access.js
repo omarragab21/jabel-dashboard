@@ -20,11 +20,11 @@
 //     PUT /dashboard/users/{id}, which today lets a delegated admin turn itself into a super admin (a backend bug);
 //   - the signed-in admin's own profile and the permissions endpoint need no key.
 
-/** The 19 keys the registry offers (GET /v1/dashboard/permissions/registry). */
+/** The keys the registry offers (GET /v1/dashboard/permissions/registry). */
 export const PERMISSION_KEYS = [
   'overview.view', 'products.view', 'orders.view', 'customers.view', 'users.view', 'categories.view', 'attributes.view',
   'discounts.view', 'discount_codes.view', 'reports.view', 'offers.view', 'returns.view', 'reviews.view', 'contacts.view',
-  'settings.view', 'sliders.view', 'site_images.view', 'locations.view', 'new_paper_lines.view',
+  'settings.view', 'sliders.view', 'site_images.view', 'locations.view', 'new_paper_lines.view', 'blog.view', 'brands.view',
 ];
 
 // Dashboard page -> the keys that open it: any one of them, or all of them when the third item is 'all'.
@@ -32,6 +32,7 @@ export const PERMISSION_KEYS = [
 export const ROUTE_PERMISSIONS = [
   ['/admin/dashboard', ['overview.view']],
   ['/admin/categories', ['categories.view']],
+  ['/admin/brands', ['brands.view']],
   ['/admin/products', ['products.view']],
   ['/admin/attributes', ['attributes.view']],
   // The stock screen lists products and reads the stock movements report.
@@ -44,11 +45,11 @@ export const ROUTE_PERMISSIONS = [
   // No rule for /admin/admins: managing administrators and their permissions is for the super admin only.
   ['/admin/messages', ['contacts.view']],
   ['/admin/discounts', ['discount_codes.view']],
-  // The offers page is built on /dashboard/discounts.
-  ['/admin/offers', ['discounts.view']],
+  ['/admin/offers', ['offers.view']],
+  ['/admin/discount-rules', ['discounts.view']],
   ['/admin/sliders', ['sliders.view']],
-  // The blog is stored in the site settings for now (blogService.js), so it needs the settings key.
-  ['/admin/blog', ['settings.view']],
+  ['/admin/blog', ['blog.view']],
+  ['/admin/blog-categories', ['blog.view']],
   ['/admin/cities', ['locations.view']],
   ['/admin/areas', ['locations.view']],
   ['/admin/branches', ['locations.view']],

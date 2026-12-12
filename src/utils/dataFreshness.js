@@ -14,7 +14,8 @@ export const markDataChanged = () => {
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
 // Requests that never change catalogue/order data.
-const NON_DATA_PATHS = /^\/(v1\/(admin\/)?(login|logout|register)|frontend\/|v1\/site\/)/;
+// Signing in or out (/v1/auth/logout too) changes no data, so it must not mark every screen stale.
+const NON_DATA_PATHS = /^\/(v1\/(admin\/|auth\/)?(login|logout|register)|frontend\/|v1\/site\/)/;
 
 export const isDataWrite = (config = {}) => {
   const method = String(config.method || 'get').toLowerCase();

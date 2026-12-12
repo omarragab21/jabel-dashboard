@@ -99,11 +99,11 @@
                     <div class="customer-avatar">{{ initialOf(customer.name) }}</div>
                     <div class="customer-meta">
                       <span class="customer-name">{{ customer.name || '—' }}</span>
-                      <span class="customer-email">{{ customer.email || '—' }}</span>
+                      <bdi dir="ltr" class="customer-email">{{ customer.email || '—' }}</bdi>
                     </div>
                   </div>
                 </td>
-                <td class="col-phone ltr-text">{{ displayValue(customer.phone) }}</td>
+                <td class="col-phone"><bdi dir="ltr" class="phone-value">{{ displayValue(customer.phone) }}</bdi></td>
                 <td class="col-city">{{ displayValue(customer.city) }}</td>
                 <td class="col-status">
                   <span :class="['status-badge-table', customer.is_active ? 'active' : 'inactive']">
@@ -170,6 +170,7 @@ import { apiErrorMessage } from '../utils/apiMessage';
 import { ref, computed, onMounted } from 'vue';
 import { useAdminText } from '../composables/useAdminText';
 import adminManagementService from '../application/adminManagementService';
+import { isCustomerAccount } from '../domain/dashboard/overview';
 
 const { tx } = useAdminText();
 
@@ -199,7 +200,7 @@ const fetchCustomers = async () => {
   loading.value = true;
   try {
     const users = await adminManagementService.listUsers({ search: searchQuery.value });
-    customers.value = users.filter((user) => ['user', 'customer'].includes(String(user.role).toLowerCase()));
+    customers.value = users.filter(isCustomerAccount);
   } catch (err) {
     triggerAlert('فشل تحميل بيانات العملاء', 'error');
   } finally {
@@ -331,6 +332,8 @@ const bulkActions = computed(() => [
 
 .text-right { text-align: right !important; }
 .ltr-text { direction: ltr; }
+/* QA 2026-12-12 (item 12): the number reads left to right but the cell stays aligned with its Arabic header. */
+.phone-value { display: inline-block; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .customer-cell { display: flex; align-items: center; gap: 0.85rem; }
 .customer-avatar { width: 38px; height: 38px; border-radius: 50%; background: #f3f4f6; color: #111827; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.95rem; flex-shrink: 0; }

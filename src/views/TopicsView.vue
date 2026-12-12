@@ -1,11 +1,12 @@
 <script setup>
+import { ownEnglish } from '../utils/englishFallback';
 import EditorPage from '../components/EditorPage.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
 import BulkActionBar from '../components/BulkActionBar.vue';
 import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { localizeMessage } from '../utils/uiMessages';
-import { apiErrorMessage } from '../utils/apiMessage';
+import { serverMessage } from '../utils/apiMessage';
 import { useDialog } from '../composables/useDialog';
 import { ref, onMounted, computed } from 'vue';
 const appDialog = useDialog();
@@ -83,9 +84,9 @@ const openEditModal = (topic) => {
     const contentObj = topic.content_i18n && typeof topic.content_i18n === 'object' ? topic.content_i18n : null;
     form.value = {
         title_ar: titleObj?.ar ?? topic.title ?? '',
-        title_en: titleObj?.en ?? '',
+        title_en: ownEnglish(titleObj?.en, titleObj?.ar ?? topic.title),
         content_ar: contentObj?.ar ?? topic.content ?? '',
-        content_en: contentObj?.en ?? '',
+        content_en: ownEnglish(contentObj?.en, contentObj?.ar ?? topic.content),
     };
     bilingual.reset();
     showFormModal.value = true;
@@ -119,27 +120,17 @@ const submitForm = async () => {
         triggerAlert('عنوان الصفحة بالعربي مطلوب', 'error');
         return;
     }
-    if (!hasText(form.value.title_en)) {
-        bilingual.reveal();
-        triggerAlert('عنوان الصفحة بالإنجليزية مطلوب', 'error');
-        return;
-    }
     if (!hasText(form.value.content_ar)) {
         bilingual.reveal();
         triggerAlert('المحتوى بالعربي مطلوب', 'error');
-        return;
-    }
-    if (!hasText(form.value.content_en)) {
-        bilingual.reveal();
-        triggerAlert('المحتوى بالإنجليزية مطلوب', 'error');
         return;
     }
 
     isSubmitting.value = true;
     try {
         const payload = {
-            title: JSON.stringify({ ar: form.value.title_ar || '', en: form.value.title_en || '' }),
-            content: JSON.stringify({ ar: form.value.content_ar || '', en: form.value.content_en || '' }),
+            title: JSON.stringify({ ar: form.value.title_ar || '', en: form.value.title_en || form.value.title_ar || '' }),
+            content: JSON.stringify({ ar: form.value.content_ar || '', en: form.value.content_en || form.value.content_ar || '' }),
             status: 'published',
         };
 
@@ -153,13 +144,7 @@ const submitForm = async () => {
         showFormModal.value = false;
         fetchTopics();
     } catch (error) {
-        if (error.response?.data?.errors) {
-            const firstError = Object.values(error.response.data.errors)[0][0];
-            triggerAlert(firstError, 'error');
-        } else {
-            const msg = apiErrorMessage(error, 'فشل حفظ البيانات');
-            triggerAlert(msg, 'error');
-        }
+        triggerAlert(serverMessage(error, 'فشل حفظ البيانات'), 'error');
     } finally {
         isSubmitting.value = false;
     }
@@ -334,7 +319,7 @@ const bulkActions = computed(() => [
           <form class="editor-form" @submit.prevent="submitForm">
              <div class="modal-body">
                 <div class="form-grid">
-                   <BilingualField class="form-group full-width" required :ar="form.title_ar" :en="form.title_en" testid="topic-title">
+                   <BilingualField class="form-group full-width" required="ar" :ar="form.title_ar" :en="form.title_en" testid="topic-title">
                       <template #label="{ lang }">
                          <label :for="`topic-title-${lang}`">{{ tx('عنوان الصفحة', 'Page Title') }} <span class="req">*</span></label>
                       </template>
@@ -343,7 +328,7 @@ const bulkActions = computed(() => [
                          <input v-show="lang === 'en'" id="topic-title-en" type="text" v-model="form.title_en" dir="ltr" placeholder="Page title in English" data-testid="topic-title-en" />
                       </template>
                    </BilingualField>
-                   <BilingualField class="form-group full-width" required :ar="form.content_ar" :en="form.content_en" testid="topic-content">
+                   <BilingualField class="form-group full-width" required="ar" :ar="form.content_ar" :en="form.content_en" testid="topic-content">
                       <template #label="{ lang }">
                          <label :for="`topic-content-${lang}`">{{ tx('المحتوى', 'Content') }} <span class="req">*</span></label>
                       </template>
@@ -507,7 +492,7 @@ const bulkActions = computed(() => [
 
 /* View Topic Specific */
 .view-modal-topic { background: white; border-radius: 24px; width: 100%; max-width: 600px; padding: 30px; position: relative; }
-.close-btn-x { position: absolute; top: 20px; right: 20px; border: none; background: none; font-size: 1.5rem; color: #9ca3af; cursor: pointer; }
+.close-btn-x { position: absolute; top: 20px; right: 20px; border: none; background: none; font-size: 1.5rem; color: #4b5563; cursor: pointer; }
 .topic-info-grid { display: flex; flex-direction: column; gap: 20px; }
 .info-grid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .info-item { text-align: right; }

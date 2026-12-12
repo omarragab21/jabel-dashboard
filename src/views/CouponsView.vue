@@ -70,7 +70,7 @@
                 {{ coupon.type === 'percentage' ? coupon.value + '%' : formatPrice(coupon.value) + ' ' + cur }}
               </td>
               <td class="col-min">
-                {{ formatPrice(coupon.minimum_amount) }} {{ cur }}
+                <RiyalAmount :value="coupon.minimum_amount" />
               </td>
               <td class="col-used">
                 <div class="progress-container">
@@ -212,11 +212,11 @@
             </div>
             <div class="detail-item">
                 <span class="detail-label">الحد الأدنى</span>
-                <span class="detail-val">{{ formatPrice(viewCoupon?.minimum_amount) }} {{ cur }}</span>
+                <span class="detail-val"><RiyalAmount :value="viewCoupon?.minimum_amount" /></span>
             </div>
             <div class="detail-item">
                 <span class="detail-label">الحد الأقصى</span>
-                <span class="detail-val">{{ formatPrice(viewCoupon?.max_discount || 0) }} {{ cur }}</span>
+                <span class="detail-val"><RiyalAmount :value="viewCoupon?.max_discount || 0" /></span>
             </div>
             <div class="detail-item">
                 <span class="detail-label">عدد المرات</span>
@@ -255,6 +255,7 @@
 
 <script setup>
 import BulkActionBar from '../components/BulkActionBar.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
 import { useBulkSelection } from '../composables/useBulkSelection';
 import { localizeMessage } from '../utils/uiMessages';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';

@@ -196,8 +196,8 @@ const openAdd = (attribute) => { adding.value = { attributeId: attribute.id, nam
 const saveValue = async (attribute) => {
   const form = adding.value;
   if (!form || addingBusy.value) return;
-  if (!form.name_ar.trim() || !form.name_en.trim()) {
-    emit('notify', tx('اكتب اسم القيمة بالعربي والإنجليزي', 'Enter the value name in Arabic and English'), 'error');
+  if (!form.name_ar.trim()) {
+    emit('notify', tx('اكتب اسم القيمة بالعربي', 'Enter the Arabic value name'), 'error');
     return;
   }
   addingBusy.value = true;
@@ -294,7 +294,7 @@ const isProblem = (row, field) => props.problem?.key === row.key && props.proble
 
           <form v-if="adding && adding.attributeId === attribute.id" class="vb-add" @submit.prevent="saveValue(attribute)">
             <input v-model="adding.name_ar" type="text" dir="rtl" :placeholder="tx('الاسم بالعربي', 'Arabic name')" data-testid="vb-new-ar" />
-            <input v-model="adding.name_en" type="text" dir="ltr" :placeholder="tx('الاسم بالإنجليزي', 'English name')" data-testid="vb-new-en" />
+            <input v-model="adding.name_en" type="text" dir="ltr" :placeholder="tx('الاسم بالإنجليزي (اختياري)', 'English name (optional)')" data-testid="vb-new-en" />
             <input v-if="attribute.type === 'color'" v-model="adding.value_code" type="color" class="vb-color" :title="tx('اللون', 'Colour')" />
             <button type="submit" class="vb-btn primary" :disabled="addingBusy" data-testid="vb-new-save">{{ addingBusy ? tx('جارٍ الحفظ...', 'Saving...') : tx('إضافة', 'Add') }}</button>
             <button type="button" class="vb-btn" :disabled="addingBusy" @click="adding = null">{{ tx('إلغاء', 'Cancel') }}</button>
@@ -455,8 +455,8 @@ const isProblem = (row, field) => props.problem?.key === row.key && props.proble
 .vb-btn:disabled { opacity: 0.55; cursor: wait; }
 
 /* switch */
-.vb-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
-.vb-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.vb-switch { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.vb-switch input { position: absolute; top: 0; inset-inline-start: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .vb-switch-track { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #d1d5db; transition: background 0.15s; flex: 0 0 auto; }
 .vb-switch-thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: inset-inline-start 0.15s; }
 .vb-switch input:checked + .vb-switch-track { background: var(--primary, #660033); }

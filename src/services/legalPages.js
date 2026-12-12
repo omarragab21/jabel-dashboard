@@ -2,6 +2,7 @@
 // ({ privacy, terms, returns, faq }) next to every other site setting. The website reads the same key.
 import api from '../config/axios';
 import { settingsService } from './settingsService';
+import { ownEnglish } from '../utils/englishFallback';
 import { uploadedImageUrl, resolveHeroType, normalizeHeroColor, heroProblem, DEFAULT_HERO_COLOR } from '../domain/legalHero';
 
 export const LEGAL_PAGE_IDS = ['privacy', 'terms', 'returns', 'faq'];
@@ -15,6 +16,10 @@ const cleanSection = (section) => ({
   text_ar: str(section?.text_ar).trim(),
   text_en: str(section?.text_en).trim(),
 });
+
+// English is optional in the editor: a section saved without it carries the Arabic, which the editor shows as empty.
+const withEnglish = (section) => ({ ...section, title_en: section.title_en || section.title_ar, text_en: section.text_en || section.text_ar });
+const withoutCopy = (section) => ({ ...section, title_en: ownEnglish(section.title_en, section.title_ar), text_en: ownEnglish(section.text_en, section.text_ar) });
 
 const cleanBanner = (banner) => ({
   title_ar: str(banner?.title_ar).trim(),
@@ -68,7 +73,7 @@ const toPage = (data, id) => ({
   sections: (Array.isArray(data?.sections) ? data.sections : [])
     .map((section, index) => ({ position: Number(section?.position) || index + 1, ...cleanSection(section) }))
     .sort((a, b) => a.position - b.position)
-    .map(({ position: _position, ...section }) => section),
+    .map(({ position: _position, ...section }) => withoutCopy(section)),
 });
 
 /** Loads a page; `saved` is false while the API has nothing stored for it (the editor then starts empty). */
@@ -108,7 +113,7 @@ export const saveLegalPage = async (id, page) => {
     tagline_ar: str(page.tagline_ar).trim(),
     tagline_en: str(page.tagline_en).trim(),
     banner: cleanBanner(page.banner),
-    sections: page.sections.map((section, index) => ({ position: index + 1, ...cleanSection(section) })),
+    sections: page.sections.map((section, index) => ({ position: index + 1, ...withEnglish(cleanSection(section)) })),
   };
   await api.post('/v1/dashboard/settings/bulk', { settings: [{ key: SETTING_KEY, group: 'general', value: all, is_active: true }] });
   const stored = (await readAll())[id];

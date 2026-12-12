@@ -55,6 +55,10 @@ export const percentChange = (current, previous) => {
   return Math.round(((Number(current) - Number(previous)) / Math.abs(Number(previous))) * 1000) / 10;
 };
 
+// «إجمالي المبيعات» outside the reports page (the products screen) covers every order since the store opened.
+export const ALL_TIME_START = '2020-01-01';
+export const allTimeRange = (today = new Date()) => ({ start: ALL_TIME_START, end: isoDay(today) });
+
 export const toFinancialReport = (data = {}) => {
   const s = data.summary || {};
   const risk = data.risk_metrics || {};

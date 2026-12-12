@@ -130,6 +130,7 @@ export const movementReasonText = (reason, lang = 'ar') => {
   if (order) return lang === 'en' ? `Order #${order[1]}` : `طلب #${order[1]}`;
   const known = {
     'initial inventory stock on product creation': ['مخزون افتتاحي عند إضافة المنتج', 'Opening stock when the product was added'],
+    'initial inventory stock on variant creation': ['مخزون افتتاحي عند إضافة المتغير', 'Opening stock when the variant was added'],
     'manual stock addition': ['إضافة يدوية', 'Manual addition'],
     'manual stock reduction': ['خصم يدوي', 'Manual reduction'],
   }[text.toLowerCase()];

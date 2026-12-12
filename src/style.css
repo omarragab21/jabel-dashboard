@@ -399,3 +399,26 @@ th.bulk-col, td.bulk-col { width: 44px; min-width: 44px; padding-inline: 0.75rem
 tr.is-selected > td { background: #fdf4f8 !important; }
 tr.is-selected > td.bulk-col { box-shadow: inset 3px 0 0 #660033; }
 [dir="rtl"] tr.is-selected > td.bulk-col { box-shadow: inset -3px 0 0 #660033; }
+
+/* ---- QA 2026-12-12 (items 10-12): one button system for every list ----
+   Row action buttons were 28, 30 or 32 px depending on the screen. They are now all 34 × 34 with 8px corners and
+   16px icons. The class is repeated so this rule wins over each screen's own (scoped) one. */
+.action-btn.action-btn.action-btn { width: 34px; height: 34px; min-width: 34px; flex: none; padding: 0; border-radius: 8px; }
+.action-btn.action-btn.action-btn > svg { width: 16px; height: 16px; flex: none; }
+.action-btn.action-btn.action-btn:disabled { cursor: not-allowed; }
+
+/* «الإجراءات»: the header and its buttons are centred together, in Arabic and in English (some screens pushed the
+   header to the left and the buttons to the other side). */
+.data-table.data-table th.col-actions, .data-table.data-table td.col-actions { text-align: center !important; padding-inline: 1rem !important; }
+.data-table.data-table td.col-actions .actions-group { justify-content: center; }
+
+/* Close (×) buttons of windows and forms: one size, readable colour. */
+.modal-close.modal-close.modal-close, .close-btn-x.close-btn-x.close-btn-x, .close-btn-top.close-btn-top.close-btn-top, .modal-close-simple.modal-close-simple.modal-close-simple {
+  width: 36px; height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border-radius: 8px; color: #374151; line-height: 1;
+}
+.modal-close.modal-close.modal-close:hover, .close-btn-x.close-btn-x.close-btn-x:hover, .close-btn-top.close-btn-top.close-btn-top:hover { color: #111827; background: #e5e7eb; }
+
+/* Keyboard focus is always visible (WCAG 2.4.7), on every button, link and field. */
+:where(button, a[href], [role="button"], select, input, textarea, summary):focus-visible { outline: 2px solid #660033; outline-offset: 2px; }
+:where(button):disabled { cursor: not-allowed; }

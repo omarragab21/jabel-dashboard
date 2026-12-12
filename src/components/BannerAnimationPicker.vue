@@ -227,7 +227,7 @@ onBeforeUnmount(() => { stop(); window.removeEventListener('keydown', onKey); })
 .ba-filters button.active { background: var(--primary, #660033); color: #fff; border-color: var(--primary, #660033); }
 .ba-group h4 { margin: 14px 0 8px; font-size: 0.85rem; color: #374151; }
 .ba-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-.ba-option { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1.5px solid #e5e7eb; border-radius: 12px; cursor: pointer; background: #fff; transition: border-color 0.15s, box-shadow 0.15s; }
+.ba-option { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1.5px solid #e5e7eb; border-radius: 12px; cursor: pointer; background: #fff; transition: border-color 0.15s, box-shadow 0.15s; }
 .ba-option input { position: absolute; opacity: 0; pointer-events: none; }
 .ba-option:hover { border-color: #c9c4cf; }
 .ba-option:focus-within { box-shadow: 0 0 0 3px rgba(102, 0, 51, 0.18); }

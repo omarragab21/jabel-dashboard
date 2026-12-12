@@ -59,8 +59,11 @@
           </svg>
         </div>
         <div class="stat-info">
-          <span class="stat-label">{{ tx('إجمالي المبيعات', 'Total Sales') }}</span>
-          <span class="stat-value">{{ totalSales }}</span>
+          <span class="stat-label" :title="tx('نفس رقم «إجمالي المبيعات» في التقارير المالية، لكل الفترات', 'Same figure as gross sales in Financial reports, all time')">{{ tx('إجمالي المبيعات', 'Total Sales') }}</span>
+          <span class="stat-value" data-testid="products-total-sales">
+            <RiyalAmount v-if="totalSales !== null" :value="totalSales" />
+            <span v-else>—</span>
+          </span>
         </div>
       </div>
     </div>
@@ -86,6 +89,13 @@
         <select v-model="catFilter" class="form-select">
           <option value="">{{ tx('جميع الأقسام', 'All categories') }}</option>
           <option v-for="c in categoryFilterOptions" :key="c.id" :value="c.id">{{ c.label }}</option>
+        </select>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="select-icon" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="filter-select" v-if="brandOptions.length">
+        <select v-model="brandFilter" class="form-select" data-testid="product-brand-filter">
+          <option value="">{{ tx('جميع العلامات', 'All brands') }}</option>
+          <option v-for="b in brandOptions" :key="b.id" :value="String(b.id)">{{ b.label }}</option>
         </select>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="select-icon" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
@@ -120,12 +130,13 @@
                   <div class="prod-details">
                     <span class="prod-title">{{ localizedName(prod, prod.name) }}</span>
                     <span class="prod-cat-badge">{{ productCategoryName(prod, categories) || tx('غير محدد', 'Uncategorized') }}</span>
+                    <span v-if="prod.brand_id" class="prod-cat-badge prod-brand-badge" data-testid="product-brand-badge">{{ brandNameOf(prod) }}</span>
                   </div>
                 </div>
               </td>
               <td class="col-price">
                 <div class="price-cell">
-                  <span class="current-price">{{ formatPrice(prod.price) }} {{ cur }}</span>
+                  <span class="current-price"><RiyalAmount :value="prod.price" /></span>
                 </div>
               </td>
               <td class="col-stock">
@@ -146,10 +157,10 @@
                   <button class="action-btn delete-btn" @click="confirmDelete(prod)" :title="tx('حذف', 'Delete')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                   </button>
-                  <button class="action-btn edit-btn" @click="openEditModal(prod)" :title="tx('تعديل', 'Edit')">
+                  <button class="action-btn edit-btn" @click="editProduct(prod)" :title="tx('تعديل', 'Edit')">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
-                  <button class="action-btn duplicate-btn" @click="openDuplicateModal(prod)" :title="tx('نسخ المنتج', 'Duplicate')" data-testid="product-duplicate">
+                  <button class="action-btn duplicate-btn" @click="duplicateProduct(prod)" :title="tx('نسخ المنتج', 'Duplicate')" data-testid="product-duplicate">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                   </button>
                   <button class="action-btn view-btn" @click="openViewModal(prod)" :title="tx('عرض', 'View')">
@@ -214,12 +225,21 @@
                 :data-testid="`tab-${tab.key}`"
                 @click.prevent="goStep(tab.key)"
               >
-                <span class="step-dot">{{ index < stepIndex ? '✓' : index + 1 }}</span>
+                <!-- QA 2026-12-12 (item 7): the variants count sat after the step text, so with the text hidden it landed on
+                     the line between steps 2 and 3. It is now a corner badge on the step's own circle. -->
+                <span class="step-dot">
+                  {{ index < stepIndex ? '✓' : index + 1 }}
+                  <span
+                    v-if="tab.key === 'variants' && variantState.rows.length"
+                    class="tab-count step-count"
+                    data-testid="tab-variants-count"
+                    :title="tx(`${variantState.rows.length} متغير`, `${variantState.rows.length} variants`)"
+                  >{{ variantState.rows.length }}</span>
+                </span>
                 <span class="step-text">
                   <small>{{ tx('الخطوة', 'Step') }} {{ index + 1 }}</small>
                   <b>{{ tx(tab.label[0], tab.label[1]) }}</b>
                 </span>
-                <span v-if="tab.key === 'variants' && variantState.rows.length" class="tab-count" data-testid="tab-variants-count">{{ variantState.rows.length }}</span>
               </button>
             </li>
             <li v-if="index < EDITOR_TABS.length - 1" class="step-line" :class="{ done: index < stepIndex }" aria-hidden="true"></li>
@@ -229,7 +249,7 @@
         <form id="product-form" v-show="currentTab !== 'variants'" @submit.prevent="submitForm" class="prod-form" novalidate>
           <div v-show="currentTab === 'basic'" class="tab-pane" data-testid="pane-basic">
             <!-- Basic fields -->
-            <BilingualField class="form-group" required :ar="form.name_ar" :en="form.name_en" testid="product-name">
+            <BilingualField class="form-group" required="ar" :ar="form.name_ar" :en="form.name_en" testid="product-name">
               <template #label="{ lang }">
                 <label class="form-label" :for="`product-name-${lang}`">{{ tx('اسم المنتج', 'Product name') }} <span class="req">*</span></label>
               </template>
@@ -264,6 +284,19 @@
 
             <div class="form-row">
               <div class="form-group half-width">
+                <label class="form-label">{{ tx('العلامة التجارية', 'Brand') }}</label>
+                <div class="select-wrapper">
+                  <select v-model="form.brand_id" class="form-control" data-testid="product-brand">
+                    <option value="">{{ tx('بدون علامة تجارية', 'No brand') }}</option>
+                    <option v-for="b in brandOptions" :key="b.id" :value="String(b.id)">{{ b.label }}</option>
+                  </select>
+                  <svg class="select-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group half-width">
                 <label class="form-label">{{ tx('الحالة', 'Status') }}</label>
                 <div class="select-wrapper">
                   <select v-model="form.is_active" class="form-control">
@@ -287,7 +320,7 @@
             <!-- Basic fields -->
 
             <!-- Content sections: each one is a list of points (type + Enter) -->
-            <BilingualField class="form-group points-group" data-testid="overview-text" required :ar="form.description_ar" :en="form.description_en" testid="product-overview">
+            <BilingualField class="form-group points-group" data-testid="overview-text" required="ar" :ar="form.description_ar" :en="form.description_en" testid="product-overview">
               <template #label>
               <label class="form-label">{{ tabName('overview') }} <span class="req">*</span></label>
               </template>
@@ -324,7 +357,7 @@
               <label class="form-label">{{ tabName('features') }}</label>
               </template>
               <template #default="{ lang }">
-              <p class="points-hint">{{ tx('تظهر أسفل السعر في صفحة المنتج بعلامة صح، وفي تبويب خاص لو أضفته من إعدادات «تفاصيل المنتج».', 'Shown under the price on the product page with a check mark, and in its own tab if you add one in “Product details” settings.') }}</p>
+              <p class="points-hint">{{ tx('تظهر أسفل السعر في صفحة المنتج بعلامة صح، وفي تبويب خاص إذا أضفته من إعدادات «تفاصيل المنتج».', 'Shown under the price on the product page with a check mark, and in its own tab if you add one in “Product details” settings.') }}</p>
               <PointListInput
                 v-show="lang === 'ar'"
                 v-model="form.features_ar"
@@ -422,11 +455,12 @@
                   {{ form.existing_images.length + form.new_images.length }} / {{ maxImages }} {{ tx('صور', 'images') }}
                 </span>
               </div>
+              <!-- Outside the dropzone: it is also used to crop images when the dropzone is gone (maximum reached). -->
+              <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />
               <div class="image-uploader" :class="{ 'is-missing': imageMissing && form.existing_images.length + form.new_images.length === 0 }" data-testid="product-image-uploader">
                 <!-- Dropzone -->
                 <div class="upload-box" @click="triggerFileInput" v-if="(form.existing_images.length + form.new_images.length) < maxImages">
                   <input type="file" ref="fileInput" @change="handleFileChange" accept="image/*" multiple class="hidden-input" />
-                  <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#660033" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                   <p>{{ tx('اضغط أو اسحب لرفع صور متعددة للمنتج', 'Click or drag to upload multiple product images') }}<br><span>(JPG, PNG, WebP | {{ tx('بحد أقصى', 'up to') }} {{ maxImages }} {{ tx('صورة', 'images') }})</span></p>
                 </div>
@@ -444,6 +478,7 @@
                       ★ {{ tx('تعيين كرئيسية', 'Set primary') }}
                     </button>
                     <button type="button" class="remove-img-btn" @click.prevent="removeExistingImage(idx)" :title="tx('حذف الصورة', 'Delete image')">✕</button>
+                    <ImageCropButton compact class="thumb-crop-btn" data-testid="existing-image-crop" @crop="recropExistingImage(idx)" />
                   </div>
                   <!-- New Staged Images -->
                   <div class="preview-item new-preview-item" v-for="(file, idx) in imagePreviews" :key="'p'+idx">
@@ -563,6 +598,21 @@
       </div>
     </div>
 
+    <!-- Bulk "set brand": pick the brand for the ticked products -->
+    <div class="modal-overlay" v-if="bulkBrandPicker.open" @click.self="closeBulkBrandPicker(null)" data-testid="bulk-brand-dialog">
+      <div class="modal-content bulk-category-box" role="dialog" aria-modal="true">
+        <h3 class="bulk-category-title">{{ tx('تعيين علامة تجارية للمنتجات المحددة', 'Set a brand for the selected products') }}</h3>
+        <select v-model="bulkBrandPicker.value" class="form-select" data-testid="bulk-brand-select">
+          <option value="">{{ tx('اختر العلامة التجارية', 'Choose a brand') }}</option>
+          <option v-for="b in brandOptions" :key="b.id" :value="String(b.id)">{{ b.label }}</option>
+        </select>
+        <div class="bulk-category-footer">
+          <button type="button" class="btn-cancel bulk-category-btn" @click="closeBulkBrandPicker(null)">{{ tx('إلغاء', 'Cancel') }}</button>
+          <button type="button" class="add-btn bulk-category-btn" :disabled="!bulkBrandPicker.value" data-testid="bulk-brand-confirm" @click="closeBulkBrandPicker(bulkBrandPicker.value)">{{ tx('تعيين', 'Set') }}</button>
+        </div>
+      </div>
+    </div>
+
     <!-- View Modal Details -->
     <div class="modal-overlay" v-if="showViewModal" @click.self="showViewModal = false;">
       <div class="modal-content view-content no-padding-top">
@@ -594,7 +644,7 @@
           <div class="view-stats-grid">
             <div class="v-stat-box">
               <span class="v-stat-label">{{ tx('السعر', 'Price') }}</span>
-              <span class="v-stat-value green-text">{{ formatPrice(viewProduct?.price) }} <span style="font-size: 0.75rem">{{ cur }}</span></span>
+              <span class="v-stat-value green-text"><RiyalAmount :value="viewProduct?.price" /></span>
             </div>
             <div class="v-stat-box">
               <span class="v-stat-label">{{ tx('المتبقي', 'Remaining') }}</span>
@@ -667,11 +717,11 @@
 
           <div class="view-footer-actions">
             <button class="btn-cancel" @click="showViewModal = false;">{{ tx('إغلاق', 'Close') }}</button>
-            <button class="btn-outline-edit" @click="showViewModal = false; openDuplicateModal(viewProduct);" data-testid="view-duplicate">
+            <button class="btn-outline-edit" @click="showViewModal = false; duplicateProduct(viewProduct);" data-testid="view-duplicate">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               {{ tx('نسخ المنتج', 'Duplicate') }}
             </button>
-            <button class="btn-outline-edit" @click="showViewModal=false; openEditModal(viewProduct); ">
+            <button class="btn-outline-edit" @click="showViewModal=false; editProduct(viewProduct); ">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>  
               {{ tx('تعديل المنتج', 'Edit product') }}
             </button>
@@ -692,6 +742,8 @@
 </template>
 
 <script setup>
+import { ownEnglish } from '../utils/englishFallback';
+import { hasBothLanguages } from '../domain/catalog/productLanguages';
 import BulkActionBar from '../components/BulkActionBar.vue';
 import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
@@ -712,6 +764,7 @@ import { sourceTitle } from '../domain/productTabs';
 import { dedupeColorOptions, isColorAttribute, normalizeProductAttributes } from '../utils/productAttributes';
 import { useDialog } from '../composables/useDialog';
 import { isTestProduct, visibleCategories, visibleProducts } from '../utils/catalogVisibility';
+import { brandLabel } from '../domain/brands/brands';
 import { safeObjectUrl } from '../utils/adminSecurity';
 import ImageCropModal from '../components/ImageCropModal.vue';
 import ProductVariantBuilder from '../components/ProductVariantBuilder.vue';
@@ -721,6 +774,8 @@ import {
 } from '../domain/catalog/variantMatrix';
 import { normalizeHexColor } from '../constants/colors';
 import ImageCropButton from '../components/ImageCropButton.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
+import { allTimeRange } from '../domain/reports/financialReport';
 import { useImageCrop } from '../composables/useImageCrop';
 import { useAdminAccess } from '../composables/useAdminAccess';
 
@@ -738,6 +793,18 @@ const localizedName = (item, fallback = '') => {
 // States
 const products = ref([]);
 const categories = ref([]);
+// Brands for the product's brand field, the list filter and the bulk "set brand" action (active ones, plus the one the product has).
+const brands = ref([]);
+const brandOptions = computed(() => brands.value
+  .filter((brand) => brand.is_active || String(brand.id) === String(form.value.brand_id))
+  .map((brand) => ({ id: brand.id, label: brandLabel(brand, locale.value === 'en' ? 'en' : 'ar') + (brand.is_active ? '' : ` (${tx('غير نشط', 'Inactive')})`) })));
+const brandNameOf = (product) => {
+  const found = brands.value.find((brand) => String(brand.id) === String(product.brand_id));
+  return found ? brandLabel(found, locale.value === 'en' ? 'en' : 'ar') : (product.brand?.name || `#${product.brand_id}`);
+};
+const loadBrands = async () => {
+  try { brands.value = await adminCatalogService.listBrands(); } catch { brands.value = []; }
+};
 const categoryOptionLabel = (category) => (category.is_active === false || category.is_active === 0
   ? `${category.name} (${tx('غير نشط', 'Inactive')})`
   : category.name);
@@ -754,6 +821,7 @@ const loading = ref(false);
 const searchQuery = ref('');
 const statusFilter = ref('');
 const catFilter = ref('');
+const brandFilter = ref('');
 
 // Pagination
 const currentPage = ref(1);
@@ -821,6 +889,8 @@ const showViewModal = ref(false);
 const isEdit = ref(false);
 // Duplicating: the product being copied, and the state of copying its images.
 const duplicateSource = ref(null);
+// Whether the product being edited was active when its form opened.
+let activeWhenOpened = null;
 const duplicateLoading = ref(0);
 const duplicateFailed = ref([]);
 let duplicateRun = 0;
@@ -842,7 +912,6 @@ const isLastStep = computed(() => stepIndex.value === EDITOR_TABS.length - 1);
 const stepProblem = (key) => {
   if (key === 'basic') {
     if (!hasText(form.value.name_ar)) return { message: tx('اسم المنتج بالعربي مطلوب', 'Arabic product name is required'), reveal: true };
-    if (!hasText(form.value.name_en)) return { message: tx('اسم المنتج بالإنجليزية مطلوب', 'English product name is required'), reveal: true };
     if (!form.value.category_id && !form.value.subcategory_id) return { message: tx('القسم الرئيسي مطلوب', 'Main category is required') };
     return null;
   }
@@ -974,6 +1043,7 @@ const form = ref({
   is_featured: false,
   category_id: '',
   subcategory_id: '',
+  brand_id: '',
   features_ar: '',
   features_en: '',
   tips_ar: '',
@@ -994,7 +1064,6 @@ const overallStats = ref({
   total: 0,
   active: 0,
   inactive: 0,
-  totalSales: 0,
   isLoaded: false
 });
 
@@ -1019,12 +1088,15 @@ const inactiveProductsCount = computed(() => {
   return products.value.filter(p => p.status !== 'active' && !p.is_active && p.is_active !== 1).length;
 });
 
-const totalSales = computed(() => {
-  if (overallStats.value.isLoaded) {
-    return overallStats.value.totalSales;
+// Money, from the financial report (null until it answers, or when it cannot be read).
+const totalSales = ref(null);
+const fetchTotalSales = async () => {
+  try {
+    totalSales.value = await adminCatalogService.totalSales(allTimeRange());
+  } catch (err) {
+    if (err?.response?.status !== 401) console.error('Failed to fetch total sales:', err);
   }
-  return products.value.reduce((sum, p) => sum + Number(p.sales || 0), 0);
-});
+};
 
 // Pagination Computed
 const totalPages = computed(() => Math.ceil(totalProductsCount.value / perPage.value) || 1);
@@ -1053,7 +1125,7 @@ const filteredProducts = computed(() => {
 });
 
 // Watch filters and reset page to 1
-watch([catFilter, statusFilter, searchQuery], () => {
+watch([catFilter, brandFilter, statusFilter, searchQuery], () => {
   currentPage.value = 1;
   fetchProducts();
 });
@@ -1070,7 +1142,6 @@ const triggerAlert = (msg, type = 'success') => {
 };
 
 // Utils
-const formatPrice = (p) => Number(p).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const productImage = (product, index = 0) => {
   const rawImage = Array.isArray(product?.images) ? product.images[index] : product?.images;
   const image = rawImage && typeof rawImage === 'object'
@@ -1120,6 +1191,7 @@ const fetchProducts = async () => {
     if (catFilter.value) {
       params.category_id = catFilter.value;
     }
+    if (brandFilter.value) params.brand_id = brandFilter.value;
     if (statusFilter.value) {
       params.status = statusFilter.value;
       if (statusFilter.value === 'active') params.is_active = 1;
@@ -1161,14 +1233,14 @@ const fetchProducts = async () => {
 };
 
 const fetchStats = async () => {
+  fetchTotalSales();
   try {
     const allList = await adminCatalogService.listAllProducts({ include_inactive: 1, show_all: 1 });
     const visibleList = visibleProducts(allList);
     const totalCount = visibleList.length;
     const activeCount = visibleList.filter(p => p.status === 'active').length;
     const inactiveCount = visibleList.filter(p => p.status !== 'active').length;
-    const salesSum = visibleList.reduce((sum, p) => sum + Number(p.sales || p.sales_count || p.total_sold || 0), 0);
-    overallStats.value = { total: totalCount, active: activeCount, inactive: inactiveCount, totalSales: salesSum, isLoaded: true };
+    overallStats.value = { total: totalCount, active: activeCount, inactive: inactiveCount, isLoaded: true };
     totalProductsCount.value = totalCount;
   } catch (err) {
     console.error('Failed to fetch overall product stats:', err);
@@ -1226,6 +1298,7 @@ const reloadAttributes = async () => {
 onMounted(() => {
   fetchProducts();
   fetchStats();
+  loadBrands();
   // A direct link to /admin/products/new or /admin/products/:id/edit opens the editor once the categories are in.
   Promise.resolve(fetchDependencies()).finally(() => openEditorFromRoute());
 });
@@ -1268,7 +1341,7 @@ const openAddModal = () => {
 
   form.value = {
     name_ar: '', name_en: '', description_ar: '', description_en: '', price: '', discount: '', quantity: '', is_active: true, is_featured: false,
-    category_id: '', subcategory_id: '',
+    category_id: '', subcategory_id: '', brand_id: '',
     features_ar: '', features_en: '',
     tips_ar: '', tips_en: '',
     shipping_info_ar: '', shipping_info_en: '',
@@ -1423,7 +1496,7 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
 
   form.value = {
     name_ar: (prod.name_i18n && typeof prod.name_i18n === 'object' ? (prod.name_i18n.ar ?? prod.name) : prod.name) || '',
-    name_en: (prod.name_i18n && typeof prod.name_i18n === 'object' ? (prod.name_i18n.en ?? '') : ''),
+    name_en: ownEnglish(prod.name_i18n?.en, prod.name_i18n?.ar ?? prod.name),
     description_ar: (prod.description_i18n && typeof prod.description_i18n === 'object' ? (prod.description_i18n.ar ?? prod.description) : prod.description) || '',
     description_en: (prod.description_i18n && typeof prod.description_i18n === 'object' ? (prod.description_i18n.en ?? '') : ''),
     price: prod.price,
@@ -1434,6 +1507,7 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
     is_featured: [true, 1, '1', 'true'].includes(prod.is_featured),
     category_id: catId,
     subcategory_id: subcatId,
+    brand_id: prod.brand_id ? String(prod.brand_id) : '',
     features_ar: (prod.features_i18n && typeof prod.features_i18n === 'object' ? (prod.features_i18n.ar ?? prod.features) : prod.features) || '',
     features_en: (prod.features_i18n && typeof prod.features_i18n === 'object' ? (prod.features_i18n.en ?? '') : ''),
     tips_ar: (prod.tips_i18n && typeof prod.tips_i18n === 'object' ? (prod.tips_i18n.ar ?? prod.tips) : prod.tips) || '',
@@ -1449,6 +1523,7 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
     specs: extractedSpecs,
     selectedAttributes: selAttr,
   };
+  activeWhenOpened = form.value.is_active;
   showFormModal.value = true;
   // A copy starts without variants (only the main product is copied); an edit loads the saved ones.
   if (duplicate) { variantLoadRun += 1; variantState.value = newVariantState(); resetVariantsMode(); variantsLoading.value = false; } else loadEditVariants(prod.id);
@@ -1555,6 +1630,37 @@ const retryDuplicateImage = (idx) => {
   if (url) stageCopiedImages([url], duplicateRun);
 };
 
+// Editing or copying needs both languages. Without them the form is not opened: saving it would write one
+// language over the other.
+let editorRequest = 0;
+const openInEditor = async (prod, open) => {
+  const request = ++editorRequest;
+  let full = prod;
+  if (!hasBothLanguages(prod)) {
+    try {
+      const read = await adminCatalogService.getProductInBothLanguages(prod.id);
+      full = {
+        ...prod,
+        translations: read.translations,
+        name_i18n: read.name_i18n,
+        description_i18n: read.description_i18n,
+        features_i18n: read.features_i18n,
+        tips_i18n: read.tips_i18n,
+        shipping_info_i18n: read.shipping_info_i18n,
+      };
+    } catch {
+      if (request === editorRequest) {
+        triggerAlert(tx('تعذّر تحميل المنتج بالعربي والإنجليزي، حاول مرة أخرى', 'Could not load the product in Arabic and English, try again'), 'error');
+        if (PRODUCT_ROUTES.includes(route.name)) router.replace('/admin/products');
+      }
+      return;
+    }
+  }
+  if (request === editorRequest) open(full);
+};
+const editProduct = (prod) => openInEditor(prod, openEditModal);
+const duplicateProduct = (prod) => openInEditor(prod, openDuplicateModal);
+
 const openDuplicateModal = (prod) => {
   openEditModal(prod, { duplicate: true });
   // Same data, but saved as a new product.
@@ -1620,6 +1726,27 @@ const recropNewImage = async (idx) => {
   imagePreviews.value.splice(idx, 1, { file, preview: safeObjectUrl(file, current.preview) });
 };
 
+// QA 2026-12-12 (item 8): saved images can be cropped too. The cropped copy replaces the saved image: the saved one
+// is deleted and the copy uploaded when the product is saved (the API has no "replace image" call).
+const recropExistingImage = async (idx) => {
+  const url = form.value.existing_images[idx];
+  if (!url) return;
+  const { file, error } = await recropImage(url, productCropOptions(1, 1));
+  if (error) triggerAlert(error, 'error');
+  if (!file || form.value.existing_images[idx] !== url) return;
+  removeExistingImage(idx);
+  const preview = { file, preview: safeObjectUrl(file) };
+  // The primary image stays first.
+  if (idx === 0) {
+    form.value.new_images.unshift(file);
+    imagePreviews.value.unshift(preview);
+  } else {
+    form.value.new_images.push(file);
+    imagePreviews.value.push(preview);
+  }
+  triggerAlert(tx('تم قص الصورة؛ ستُحفظ عند حفظ المنتج', 'Image cropped; it is saved with the product'));
+};
+
 const removeExistingImage = (idx) => {
   const [removedUrl] = form.value.existing_images.splice(idx, 1);
   const removedId = form.value.image_ids?.[removedUrl];
@@ -1663,12 +1790,6 @@ const submitForm = async () => {
     currentTab.value = 'basic';
     bilingual.reveal();
     triggerAlert(tx('اسم المنتج بالعربي مطلوب', 'Arabic product name is required'), 'error');
-    return;
-  }
-  if (!hasText(form.value.name_en)) {
-    currentTab.value = 'basic';
-    bilingual.reveal();
-    triggerAlert(tx('اسم المنتج بالإنجليزية مطلوب', 'English product name is required'), 'error');
     return;
   }
   const variantRows = variantState.value.rows;
@@ -1723,6 +1844,9 @@ const submitForm = async () => {
   }
 
   const payload = toProductPayload(form.value);
+  // The API refuses `is_active=0` on an update of the main product, even when it is already inactive, so the
+  // status is only sent when the admin changed it.
+  if (isEdit.value && form.value.is_active === activeWhenOpened) delete payload.is_active;
   if (isEdit.value) delete payload.number;
   if (isEdit.value && form.value.deleted_image_ids?.length) payload.deleted_images = form.value.deleted_image_ids;
 
@@ -1868,6 +1992,18 @@ const confirmDelete = async (prod) => {
 const bulk = useBulkSelection(() => filteredProducts.value);
 const isActiveProduct = (p) => p.status === 'active';
 const isFeaturedProduct = (p) => [true, 1, '1', 'true'].includes(p.is_featured);
+const bulkBrandPicker = ref({ open: false, value: '' });
+let bulkBrandResolve = null;
+const closeBulkBrandPicker = (value) => {
+  bulkBrandPicker.value.open = false;
+  const resolve = bulkBrandResolve;
+  bulkBrandResolve = null;
+  if (resolve) resolve(value);
+};
+const askBulkBrand = () => new Promise((resolve) => {
+  bulkBrandResolve = resolve;
+  bulkBrandPicker.value = { open: true, value: '' };
+});
 const bulkCategoryPicker = ref({ open: false, value: '' });
 let bulkCategoryResolve = null;
 const closeBulkCategoryPicker = (value) => {
@@ -1897,6 +2033,14 @@ const bulkActions = computed(() => [
       return categoryId ? { category_id: Number(categoryId) } : null;
     },
     all: bulkProducts('change_category'), done: refreshAfterBulk, success: (n) => tx(`تم نقل ${n} منتج`, `${n} products moved`) },
+  { key: 'change_brand', label: tx('تعيين علامة', 'Set brand'), icon: 'folder',
+    prepare: async () => {
+      const brandId = await askBulkBrand();
+      return brandId ? { brand_id: Number(brandId) } : null;
+    },
+    all: bulkProducts('change_brand'), done: refreshAfterBulk, success: (n) => tx(`تم تعيين العلامة لـ ${n} منتج`, `Brand set for ${n} products`) },
+  { key: 'remove_brand', label: tx('إزالة العلامة', 'Remove brand'), icon: 'ban', applies: (p) => Boolean(p.brand_id),
+    all: bulkProducts('remove_brand'), done: refreshAfterBulk, success: (n) => tx(`تمت إزالة العلامة من ${n} منتج`, `Brand removed from ${n} products`) },
   { key: 'delete', label: tx('حذف', 'Delete'), icon: 'trash', tone: 'danger',
     confirm: (rows) => tx(
       `سيتم حذف ${rows.length} منتج نهائيًا. المنتجات المرتبطة بطلبات سابقة سيتم تعطيلها وإخفاؤها من المتجر بدلاً من حذفها.`,
@@ -1953,7 +2097,7 @@ const openEditorFromRoute = async () => {
     }
     if (showFormModal.value && String(duplicateSource.value?.id) === String(from)) return;
     const source = await loadProductForEditor(from);
-    if (source) openDuplicateModal(source);
+    if (source) await duplicateProduct(source);
     else router.replace('/admin/products');
     return;
   }
@@ -1961,7 +2105,7 @@ const openEditorFromRoute = async () => {
     const id = route.params.id;
     if (showFormModal.value && isEdit.value && String(editingId.value) === String(id)) return;
     const product = await loadProductForEditor(id);
-    if (product) openEditModal(product);
+    if (product) await editProduct(product);
     else {
       triggerAlert(tx('المنتج غير موجود', 'Product not found'), 'error');
       router.replace('/admin/products');
@@ -2052,6 +2196,7 @@ watch(() => route.fullPath, () => {
 
 /* Columns */
 .col-name { text-align: right; width: 35%; }
+.prod-brand-badge { background: #fff7ed; color: #c2410c; margin-inline-start: 6px; }
 .col-price { text-align: center; width: 15%; }
 .col-stock { text-align: center; width: 10%; }
 .col-sales { text-align: center; width: 15%; }
@@ -2089,7 +2234,7 @@ watch(() => route.fullPath, () => {
 .status-badge.inactive { background: #fef2f2; color: #dc2626; }
 
 .actions-group { display: flex; align-items: center; justify-content: flex-start; gap: 0.4rem; }
-.action-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #9ca3af; transition: all 0.2s; }
+.action-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #4b5563; transition: all 0.2s; }
 .action-btn:hover { background: #f3f4f6; }
 .delete-btn:hover { color: #dc2626; background: #fef2f2; }
 .edit-btn:hover { color: #2563eb; background: #eff6ff; }
@@ -2100,7 +2245,7 @@ watch(() => route.fullPath, () => {
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
 .modal-content { background: #fff; border-radius: 12px; width: 100%; max-width: 600px; padding: 2rem; position: relative; max-height: 90vh; overflow-y: auto; }
 .form-content { max-width: 700px; }
-.modal-close { position: absolute; top: 1.2rem; left: 1.2rem; background: none; border: none; color: #9ca3af; cursor: pointer; transition: color 0.2s; }
+.modal-close { position: absolute; top: 1.2rem; left: 1.2rem; background: none; border: none; color: #4b5563; cursor: pointer; transition: color 0.2s; }
 .modal-close:hover { color: #111827; }
 .modal-title { font-size: 1.2rem; font-weight: 800; color: #111827; text-align: center; margin-bottom: 0.2rem; }
 .modal-subtitle { font-size: 0.8rem; color: #6b7280; text-align: center; margin-bottom: 1.5rem; }
@@ -2195,7 +2340,7 @@ watch(() => route.fullPath, () => {
 .other-icon-bg { background: #f3f4f6; color: #660033; }
 .variants-mode-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.9rem 1.1rem; background: #fafafa; margin-bottom: 1rem; }
 .variants-mode-card.on { border-color: #d8b4c8; background: #fdf6f9; }
-.mode-switch { display: inline-flex; align-items: center; gap: 0.65rem; cursor: pointer; font-weight: 800; color: #111827; font-size: 0.92rem; }
+.mode-switch { position: relative; display: inline-flex; align-items: center; gap: 0.65rem; cursor: pointer; font-weight: 800; color: #111827; font-size: 0.92rem; }
 .mode-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .mode-track { position: relative; width: 42px; height: 24px; border-radius: 999px; background: #d1d5db; transition: background 0.2s; flex-shrink: 0; }
 .mode-thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: inset-inline-start 0.2s; }
@@ -2451,7 +2596,12 @@ watch(() => route.fullPath, () => {
 .step-btn:hover .step-dot { border-color: #660033; }
 .step-line { flex: 1; min-width: 24px; height: 3px; margin: 0 0.6rem; border-radius: 999px; background: #e2e8f0; }
 .step-line.done { background: #660033; }
-.stepper .tab-count { margin-inline-start: 0; }
+.step-dot { position: relative; }
+.stepper .step-count { position: absolute; top: -7px; inset-inline-end: -9px; min-width: 18px; height: 18px; padding: 0 5px; margin: 0; font-size: 0.66rem; line-height: 1; border: 2px solid var(--bg-card, #fff); box-sizing: content-box; }
+.step.active .step-count { background: #fff; color: #660033; border-color: #660033; }
+/* The sticky footer must never cover the field being filled (QA 2026-12-12, item 7). */
+.editor-main :deep(:is(input, select, textarea, button, .form-group, [contenteditable])) { scroll-margin-bottom: 110px; }
+.editor-main .tab-pane { padding-bottom: 1.5rem; }
 @media (max-width: 720px) {
   .stepper { margin: 0 1rem 1.25rem; padding-bottom: 1rem; }
   .step-text small { display: none; }

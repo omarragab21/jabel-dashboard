@@ -1,4 +1,5 @@
 import { hasText } from '../../utils/bilingualText.js';
+import { brandIdForPayload } from '../brands/brands.js';
 const firstText = (...values) => values.find((value) => value !== undefined && value !== null && String(value).trim() !== '') ?? '';
 
 // Long-text fields come back as arrays of lines; the form keeps one point per line, so join with
@@ -127,6 +128,8 @@ export const toProduct = (raw = {}) => {
     shipping_info_i18n: { ar: shippingAr, en: shippingEn },
     category,
     category_id: raw.subcategory_id ?? raw.category_id ?? category?.id,
+    // The brand the product is linked to (null when it has none).
+    brand_id: raw.brand_id ?? (raw.brand && typeof raw.brand === 'object' ? raw.brand.id : null) ?? null,
     stock: raw.number ?? raw.quantity ?? raw.stock,
     quantity: raw.number ?? raw.quantity ?? raw.stock,
     status: raw.is_active === false || raw.is_active === 0 ? 'inactive' : 'active',
@@ -240,30 +243,6 @@ export const toDiscountCode = (raw = {}) => {
   };
 };
 
-export const toOffer = (raw = {}) => {
-  const translations = raw.translations || {};
-  const items = Array.isArray(raw.items) ? raw.items : [];
-  return {
-    ...raw,
-    name_i18n: {
-      ar: firstText(translations.ar?.name, raw.name_ar, raw.name),
-      en: firstText(translations.en?.name, raw.name_en, raw.name),
-    },
-    description_i18n: {
-      ar: firstText(translations.ar?.description, raw.description_ar, raw.description),
-      en: firstText(translations.en?.description, raw.description_en, raw.description),
-    },
-    items: items.map((item) => ({
-      ...item,
-      product_id: item.product_id ?? item.product?.id,
-      quantity: Number(item.quantity) || 1,
-    })),
-    status: statusForPromotion(raw),
-    total_uses: Number(raw.total_uses ?? raw.used_count ?? 0),
-    is_active: raw.is_active !== false && raw.is_active !== 0,
-  };
-};
-
 export const listFromResponse = (payload) => {
   const body = unwrap(payload);
   if (Array.isArray(body)) return body;
@@ -306,6 +285,8 @@ export const toProductPayload = (form) => ({
   name_en: String(form.name_en || '').trim(),
   name_ar: String(form.name_ar || '').trim(),
   category_id: form.subcategory_id || form.category_id || '',
+  // The brand is optional. A blank value detaches it (multipart cannot carry null; the API reads blank as null).
+  brand_id: brandIdForPayload(form.brand_id) ?? '',
   price: form.price,
   number: form.quantity,
   is_active: form.is_active === false ? 0 : 1,
@@ -330,8 +311,12 @@ const orderField = (value) => (value === undefined || value === null || value ==
 
 export const toDiscountPayload = (form) => ({
   code: String(form.code || '').trim(),
-  type: form.type || 'percentage',
-  value: Number(form.value || 0),
+  // A code either follows a saved discount rule (discount_id) or carries its own type and value.
+  ...(form.discount_id ? { discount_id: Number(form.discount_id) } : {
+    ...('discount_id' in form ? { discount_id: null } : {}),
+    type: form.type || 'percentage',
+    value: Number(form.value || 0),
+  }),
   minimum_amount: optionalNumber(form.min_order_value ?? form.minimum_amount),
   // The cap only applies to percentage codes; a value left over after switching
   // the type to fixed would otherwise cap the fixed discount on the store.
@@ -340,7 +325,8 @@ export const toDiscountPayload = (form) => ({
   start_date: form.start_date ? `${form.start_date} 00:00:00` : null,
   end_date: form.no_end_date || !form.end_date ? null : `${form.end_date} 23:59:59`,
   is_active: Boolean(form.is_active),
-  is_public: true,
+  is_public: form.is_public !== false && form.is_public !== 0,
+  can_combine_with_offers: Boolean(form.can_combine_with_offers),
   name_en: String(form.name_en || '').trim(),
   name_ar: String(form.name_ar || '').trim(),
   description_en: String(form.description_en || '').trim(),
@@ -348,198 +334,6 @@ export const toDiscountPayload = (form) => ({
   // Position in the list (drag and drop). Sent only when the code already has one, so editing keeps it.
   ...orderField(form.sort_order),
 });
-
-// ---- Bundles (الباقات): priced either by a fixed percentage off the products, or by a fixed price.
-// The API only stores `bundle_price`, so a percentage bundle is saved as the price it works out to and
-// read back as a percentage when that price is a whole-number percentage off the products' list prices.
-const roundMoney = (value) => Math.round((Number(value) || 0) * 100) / 100;
-
-export const bundleOriginalTotal = (items = [], products = []) => roundMoney((items || []).reduce((sum, item) => {
-  const product = (products || []).find((p) => String(p.id) === String(item.product_id));
-  return sum + (Number(product?.price) || 0) * Math.max(1, Number(item.quantity) || 1);
-}, 0));
-
-export const bundlePriceFromPercent = (original, percent) => {
-  const pct = Math.min(100, Math.max(0, Number(percent) || 0));
-  return roundMoney(Number(original) * (1 - pct / 100));
-};
-
-export const bundlePercentFromPrice = (original, price) => {
-  const total = Number(original) || 0;
-  if (total <= 0) return 0;
-  return Math.round((1 - (Number(price) || 0) / total) * 10000) / 100;
-};
-
-// 'percent' when the stored price is a whole-number percentage off the list prices, otherwise 'fixed'.
-export const bundlePricingMode = (original, price) => {
-  const pct = bundlePercentFromPrice(original, price);
-  return pct > 0 && pct < 100 && Math.abs(pct - Math.round(pct)) < 0.011 ? 'percent' : 'fixed';
-};
-
-export const toOfferPayload = (form) => {
-  const items = Array.isArray(form.items)
-    ? form.items
-    : (Array.isArray(form.selected_products)
-      ? form.selected_products.map((product_id) => ({ product_id, quantity: 1 }))
-      : []);
-  const payload = {
-    name_en: String(form.name_en || '').trim(),
-    name_ar: String(form.name_ar || '').trim(),
-    description_en: String(form.description_en || '').trim(),
-    description_ar: String(form.description_ar || '').trim(),
-    bundle_price: Number(form.bundle_price || 0),
-    start_date: form.start_date ? `${form.start_date} 00:00:00` : null,
-    end_date: form.no_end_date || !form.end_date ? null : `${form.end_date} 23:59:59`,
-    max_uses: optionalNumber(form.max_uses),
-    max_per_customer: optionalNumber(form.max_per_customer),
-    // Multipart form values are serialized as strings. Tijara's offer
-    // validator accepts the numeric boolean contract (`1`/`0`).
-    is_active: form.is_active ? 1 : 0,
-  };
-  items.slice(0, 20).forEach((item, index) => {
-    if (item?.product_id === undefined || item?.product_id === null || item?.product_id === '') return;
-    payload[`items[${index}][product_id]`] = item.product_id;
-    payload[`items[${index}][quantity]`] = Math.max(1, Number(item.quantity) || 1);
-  });
-  return payload;
-};
-
-// ---- Offers (العروض): a percentage or a fixed amount off, on every product or on chosen products, for a period.
-// The offers endpoint also carries the bundles (الباقات): those have product lines and a bundle price.
-export const isBundleOffer = (raw = {}) => raw.type === 'bundle'
-  || (Array.isArray(raw.items) && raw.items.length > 0 && Number(raw.bundle_price) > 0)
-  || Number(raw.bundle_price) > 0;
-
-// ---- Offers (إدارة العروض) = the API's /discounts: a percentage or fixed amount off chosen products, between two dates.
-const idsOf = (value) => {
-  const list = Array.isArray(value) ? value : (Array.isArray(value?.data) ? value.data : []);
-  return list.map((item) => (item !== null && typeof item === 'object' ? item.id ?? item.product_id : item))
-    .filter((id) => id !== undefined && id !== null && id !== '');
-};
-
-/** An offer (discount) as the page shows it: names, type, value, products and status. */
-export const toPromotion = (raw = {}) => {
-  const translations = raw.translations || {};
-  const selected = [...new Set([...idsOf(raw.products), ...idsOf(raw.product_ids), ...idsOf(raw.selected_products)].map(String))];
-  const value = Number(raw.discount ?? raw.value);
-  return {
-    ...raw,
-    id: raw.id,
-    name_i18n: {
-      ar: firstText(translations.ar?.name, raw.name_ar, raw.name),
-      en: firstText(translations.en?.name, raw.name_en, raw.name),
-    },
-    image: firstText(raw.image_url, raw.image),
-    type: raw.discount_type === 'fixed' ? 'fixed' : 'percentage',
-    value: Number.isFinite(value) ? value : 0,
-    is_active: raw.is_active !== false && raw.is_active !== 0 && raw.is_active !== '0' && raw.is_active !== 'false',
-    status: statusForPromotion(raw),
-    selected_products: selected,
-    // List price of each product of the offer (what an order line is compared with to tell it used the offer).
-    product_prices: Object.fromEntries((Array.isArray(raw.products) ? raw.products : (raw.products?.data || []))
-      .filter((product) => product && product.id !== undefined && Number(product.price) > 0)
-      .map((product) => [String(product.id), Number(product.price)])),
-    products_count: Number(raw.products_count ?? selected.length) || 0,
-  };
-};
-
-const DAY_MS = 86400000;
-
-/**
- * How much an offer was used. The discounts API keeps no counter, so it is worked out from the orders: an order
- * used the offer when it was placed while the offer ran, was not cancelled, and has a line for one of the offer's
- * products charged below that product's list price.
- * Returns { orders, units, customers } (customers = different people who ordered).
- */
-export const offerUsage = (offer = {}, orders = []) => {
-  const prices = offer.product_prices || {};
-  const start = Date.parse(offer.start_date);
-  const end = Date.parse(offer.end_date);
-  const customers = new Set();
-  let used = 0;
-  let units = 0;
-  (Array.isArray(orders) ? orders : []).forEach((order) => {
-    if (!order || String(order.status || '').toLowerCase() === 'cancelled') return;
-    const placed = Date.parse(order.created_at);
-    if (Number.isFinite(start) && Number.isFinite(placed) && placed < start) return;
-    // The end date is a whole day: orders placed on it still count.
-    if (Number.isFinite(end) && Number.isFinite(placed) && placed >= end + DAY_MS) return;
-    const lines = (order.items || []).filter((line) => {
-      const list = prices[String(line.product_id)];
-      return list !== undefined && Number(line.unit_price) < list;
-    });
-    if (!lines.length) return;
-    used += 1;
-    units += lines.reduce((sum, line) => sum + (Number(line.quantity) || 1), 0);
-    customers.add(String(order.user?.id ?? order.user_id ?? order.id));
-  });
-  return { orders: used, units, customers: customers.size };
-};
-
-export const promotionDiscountLabel = (offer, currency = 'JOD') => (offer.type === 'fixed'
-  ? `${Number(offer.value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`
-  : `${Number(offer.value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`);
-
-/** What is wrong with the form, by field. An empty object means it can be saved. */
-export const validatePromotionForm = (form = {}) => {
-  const errors = {};
-  // hasText: spaces, invisible characters or empty HTML do not count as a name.
-  if (!hasText(form.name_ar)) errors.name_ar = 'required';
-  if (!hasText(form.name_en)) errors.name_en = 'required';
-  const type = form.type === 'fixed' ? 'fixed' : 'percentage';
-  const value = Number(form.value);
-  if (form.value === '' || form.value === null || form.value === undefined || !Number.isFinite(value) || value <= 0) errors.value = 'required';
-  else if (type === 'percentage' && value > 100) errors.value = 'too_high';
-  if (form.applies_to === 'products' && !(form.selected_products || []).length) errors.selected_products = 'required';
-  if (!form.start_date) errors.start_date = 'required';
-  if (!form.end_date) errors.end_date = 'required';
-  else if (form.start_date && form.end_date < form.start_date) errors.end_date = 'before_start';
-  return errors;
-};
-
-// The API reads dates as DD-MM-YYYY; the form holds YYYY-MM-DD.
-const apiDate = (value) => {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
-};
-
-/**
- * The request body (multipart) for creating or updating an offer. The API only knows chosen products, so
- * "all products" sends every product of the catalog (`allProductIds`) as they are now.
- */
-export const toPromotionPayload = (form, allProductIds = []) => {
-  const ids = form.applies_to === 'products' ? form.selected_products || [] : allProductIds;
-  return {
-    name_en: String(form.name_en || '').trim(),
-    name_ar: String(form.name_ar || '').trim(),
-    discount: Number(form.value || 0),
-    discount_type: form.type === 'fixed' ? 'fixed' : 'percentage',
-    is_active: form.is_active ? 'true' : 'false',
-    start_date: apiDate(form.start_date),
-    end_date: apiDate(form.end_date),
-    product_ids: [...new Set(ids.map(String))],
-    // Position in the list (drag and drop). Sent only when the offer already has one, so editing keeps it.
-    ...orderField(form.sort_order),
-  };
-};
-
-/** The edit form for a saved offer. `allProductIds` tells whether it covers the whole catalog. */
-export const promotionFormFrom = (offer, allProductIds = []) => {
-  const selected = [...(offer.selected_products || [])];
-  const everything = allProductIds.length > 0 && allProductIds.every((id) => selected.some((picked) => String(picked) === String(id)));
-  return {
-    name_ar: offer.name_i18n?.ar || offer.name_ar || offer.name || '',
-    name_en: offer.name_i18n?.en || offer.name_en || offer.name || '',
-    type: offer.type === 'fixed' ? 'fixed' : 'percentage',
-    value: offer.value,
-    applies_to: everything ? 'all' : 'products',
-    selected_products: selected,
-    start_date: offer.start_date ? String(offer.start_date).slice(0, 10) : '',
-    end_date: offer.end_date ? String(offer.end_date).slice(0, 10) : '',
-    is_active: offer.is_active !== false,
-    sort_order: offer.sort_order,
-  };
-};
 
 export const toAttributePayload = (form) => {
   const payload = {

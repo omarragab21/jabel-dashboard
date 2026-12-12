@@ -5,7 +5,7 @@ import { encodePathSegment } from '../../utils/adminSecurity';
 // points would stay on the product (the API clears a field only when it receives it blank). The product
 // discount is cleared the same way.
 const CLEARABLE_POINT_FIELDS = ['product_description', 'key_features', 'tips', 'shipping_info'].flatMap((field) => [`${field}_en`, `${field}_ar`]);
-const CLEARABLE_FIELDS = [...CLEARABLE_POINT_FIELDS, 'discount_percentage', 'button_text_en', 'button_text_ar'];
+const CLEARABLE_FIELDS = [...CLEARABLE_POINT_FIELDS, 'discount_percentage', 'button_text_en', 'button_text_ar', 'brand_id'];
 const withClearedPoints = (payload) => {
   const next = { ...payload };
   CLEARABLE_POINT_FIELDS.forEach((key) => {
@@ -47,6 +47,21 @@ const discountForm = (payload, image) => {
     else body.append(key, value === null ? '' : value);
   });
   body.append('image_file', image);
+  return body;
+};
+
+// Offer and blog forms: booleans go as 1/0 and arrays as key[0], key[1]... A null empties a field: it is sent blank on
+// an update (Laravel reads that as null) and left out of a create.
+const offerForm = (payload, file, fileKey = 'image_file') => {
+  const body = new FormData();
+  const update = payload._method === 'PUT';
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value === undefined || (value === null && !update)) return;
+    if (value === null) body.append(key, '');
+    else if (typeof value === 'boolean') body.append(key, value ? '1' : '0');
+    else appendField(body, key, value);
+  });
+  if (file) body.append(fileKey, file);
   return body;
 };
 
@@ -96,10 +111,10 @@ export const tijaraAdminApi = {
   createProduct: (payload, files = []) => api.post('/v1/dashboard/products', multipart(payload, { images: files }), formHeaders),
   // PHP does not read a multipart PUT body, so an update is a POST with Laravel's `_method=PUT` override.
   updateProduct: (id, payload, files = []) => api.post(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`, multipart({ ...withClearedPoints(payload), _method: 'PUT' }, { images: files }), formHeaders),
-  getProduct: (id) => api.get(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`),
+  getProduct: (id, lang) => api.get(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`, lang ? { lang } : undefined),
   deleteProduct: (id) => api.delete(`/v1/dashboard/products/${encodePathSegment(id, 'product id')}`),
-  // One request for many products: action = delete | activate | deactivate | toggle_status | feature | unfeature | change_category
-  // (change_category needs inputs.category_id).
+  // One request for many products: action = delete | activate | deactivate | toggle_status | feature | unfeature | change_category |
+  // change_brand | remove_brand (change_category needs inputs.category_id, change_brand needs inputs.brand_id).
   bulkProductAction: (action, targetIds, inputs = null) => api.post('/v1/dashboard/products/actions', { action, target_ids: targetIds, ...(inputs ? { inputs } : {}) }),
   // A product has one or more variants (SKUs). The product's own id is its main variant; each variant has its own
   // price, stock, options (option_ids) and pictures. PHP does not read a multipart PUT body, so an update is a POST
@@ -113,6 +128,8 @@ export const tijaraAdminApi = {
   listStockMovements: (params = {}) => api.get('/v1/dashboard/reports/movements', { params }),
   productStockMovements: (id, params = {}) => api.get(`/v1/dashboard/reports/movements/product/${encodePathSegment(id, 'product id')}`, { params }),
 
+  // التقارير المالية: summary.gross_sales etc. for start_date..end_date (YYYY-MM-DD).
+  getFinancialReport: (params = {}) => api.get('/v1/dashboard/financial-reports', { params, timeout: 20000 }),
   listAttributes: (params = {}) => api.get('/v1/dashboard/attributes', { params }),
   createAttribute: (payload) => api.post('/v1/dashboard/attributes', payload, json),
   updateAttribute: (id, payload) => api.put(`/v1/dashboard/attributes/${encodePathSegment(id, 'attribute id')}`, payload, json),
@@ -135,20 +152,42 @@ export const tijaraAdminApi = {
   getDiscountCode: (id) => api.get(`/v1/dashboard/discount-codes/${encodePathSegment(id, 'discount code id')}`),
   deleteDiscountCode: (id) => api.delete(`/v1/dashboard/discount-codes/${encodePathSegment(id, 'discount code id')}`),
 
-  // Offers (إدارة العروض) are the API's discounts. PHP does not read a multipart PUT body, so an update is a
-  // POST with Laravel's `_method=PUT` override.
+  // قواعد الخصم: the calculation only (percentage or fixed, cap, minimum order). JSON bodies.
   listDiscounts: (params = {}) => api.get('/v1/dashboard/discounts', { params }),
   getDiscount: (id) => api.get(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`),
-  createDiscount: (payload, image) => api.post('/v1/dashboard/discounts', multipart(payload, { image_file: image }), formHeaders),
-  updateDiscount: (id, payload, image) => api.post(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
+  createDiscount: (payload) => api.post('/v1/dashboard/discounts', payload, json),
+  updateDiscount: (id, payload) => api.put(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`, payload, json),
   toggleDiscountStatus: (id) => api.patch(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}/toggle-status`),
   deleteDiscount: (id) => api.delete(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`),
 
+  // العروض: names, picture, dates, limits and products, linked to a discount rule and / or a buy-X-get-Y rule.
+  // PHP does not read a multipart PUT body, so an update is a POST with Laravel's `_method=PUT` override.
+  // Brands (العلامات التجارية): multipart like offers; the logo travels as logo_file.
+  listBrands: (params = {}) => api.get('/v1/dashboard/brands', { params }),
+  getBrand: (id) => api.get(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}`),
+  createBrand: (payload, logo) => api.post('/v1/dashboard/brands', offerForm(payload, logo, 'logo_file'), formHeaders),
+  updateBrand: (id, payload, logo) => api.post(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}`, offerForm({ ...payload, _method: 'PUT' }, logo, 'logo_file'), formHeaders),
+  toggleBrandStatus: (id) => api.patch(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}/toggle-status`),
+  deleteBrand: (id) => api.delete(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}`),
   listOffers: (params = {}) => api.get('/v1/dashboard/offers', { params }),
-  createOffer: (payload, image) => api.post('/v1/dashboard/offers', multipart(payload, { image_file: image }), formHeaders),
-  updateOffer: (id, payload, image) => api.post(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`, multipart({ ...payload, _method: 'PUT' }, { image_file: image }), formHeaders),
   getOffer: (id) => api.get(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`),
+  createOffer: (payload, image) => api.post('/v1/dashboard/offers', offerForm(payload, image), formHeaders),
+  updateOffer: (id, payload, image) => api.post(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`, offerForm({ ...payload, _method: 'PUT' }, image), formHeaders),
+  toggleOfferStatus: (id) => api.patch(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}/toggle-status`),
   deleteOffer: (id) => api.delete(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`),
+
+  // المدونة: posts (multipart, for the cover) and their categories (JSON).
+  listBlogPosts: (params = {}) => api.get('/v1/dashboard/blog-posts', { params }),
+  getBlogPost: (id) => api.get(`/v1/dashboard/blog-posts/${encodePathSegment(id, 'blog post id')}`),
+  createBlogPost: (payload, cover) => api.post('/v1/dashboard/blog-posts', offerForm(payload, cover, 'featured_image_file'), formHeaders),
+  updateBlogPost: (id, payload, cover) => api.post(`/v1/dashboard/blog-posts/${encodePathSegment(id, 'blog post id')}`, offerForm({ ...payload, _method: 'PUT' }, cover, 'featured_image_file'), formHeaders),
+  setBlogPostStatus: (id, payload) => api.patch(`/v1/dashboard/blog-posts/${encodePathSegment(id, 'blog post id')}/status`, payload, json),
+  deleteBlogPost: (id) => api.delete(`/v1/dashboard/blog-posts/${encodePathSegment(id, 'blog post id')}`),
+  uploadBlogMedia: (file) => api.post('/v1/dashboard/blog-posts/upload-media', offerForm({}, file), formHeaders),
+  listBlogCategories: (params = {}) => api.get('/v1/dashboard/blog-categories', { params }),
+  createBlogCategory: (payload) => api.post('/v1/dashboard/blog-categories', payload, json),
+  updateBlogCategory: (id, payload) => api.put(`/v1/dashboard/blog-categories/${encodePathSegment(id, 'blog category id')}`, payload, json),
+  deleteBlogCategory: (id) => api.delete(`/v1/dashboard/blog-categories/${encodePathSegment(id, 'blog category id')}`),
 
   listReviews: (params = {}) => api.get('/v1/dashboard/reviews', { params }),
   updateReview: (id, payload) => api.patch(`/v1/dashboard/reviews/${encodePathSegment(id, 'review id')}`, payload, json),
@@ -189,9 +228,9 @@ export const tijaraAdminApi = {
   getOrder: (id) => api.get(`/v1/dashboard/orders/${encodePathSegment(id, 'order id')}`),
   updateOrder: (id, payload) => api.patch(`/v1/dashboard/orders/${encodePathSegment(id, 'order id')}`, payload, json),
 
-  // Discount products: add or remove some products without resending the whole list.
-  attachDiscountProducts: (id, productIds) => api.post(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}/products/attach`, { product_ids: productIds }, json),
-  detachDiscountProducts: (id, productIds) => api.post(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}/products/detach`, { product_ids: productIds }, json),
+  // Add or remove some products of an offer without resending its whole product list.
+  attachOfferProducts: (id, productIds) => api.post(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}/products/attach`, { product_ids: productIds }, json),
+  detachOfferProducts: (id, productIds) => api.post(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}/products/detach`, { product_ids: productIds }, json),
 
   // One setting row switched on / off.
   toggleSetting: (id) => api.patch(`/v1/dashboard/settings/${encodePathSegment(id, 'setting id')}/toggle`),

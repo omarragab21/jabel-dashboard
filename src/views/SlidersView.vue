@@ -1,4 +1,5 @@
 <script setup>
+import { ownEnglish } from '../utils/englishFallback';
 import EditorPage from '../components/EditorPage.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
 import BulkActionBar from '../components/BulkActionBar.vue';
@@ -9,7 +10,8 @@ import { apiErrorMessage } from '../utils/apiMessage';
 import { ref, onMounted, computed } from 'vue';
 import adminManagementService from '../application/adminManagementService';
 import { useAdminText } from '../composables/useAdminText';
-import { safeObjectUrl, sanitizeAssetUrl } from '../utils/adminSecurity';
+import { resolveAssetUrl, safeObjectUrl } from '../utils/adminSecurity';
+import SafeImage from '../components/SafeImage.vue';
 import ImageCropModal from '../components/ImageCropModal.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
@@ -44,16 +46,8 @@ const bilingual = provideBilingualForm();
 const backendOrigin = (import.meta.env.VITE_API_BASE_URL || 'https://backend-tijara-plus-stage.be-kite.com/api')
     .replace(/\/api\/?$/, '');
 
-const normalizeSliderImage = (value) => {
-    if (!value) return value;
-    const raw = String(value);
-    const resolved = raw.startsWith('/storage/')
-        ? `${backendOrigin}/public${raw}`
-        : (raw.includes('/storage/') && !raw.includes('/public/storage/')
-            ? raw.replace('/storage/', '/public/storage/')
-            : raw);
-    return sanitizeAssetUrl(resolved, '');
-};
+// Absolute URLs, /storage/… paths and bare storage paths all resolve on the backend host (QA 2026-12-12, item 5).
+const normalizeSliderImage = (value) => (value ? resolveAssetUrl(String(value), backendOrigin) : '');
 
 const form = ref({
     title_ar: '',
@@ -105,7 +99,7 @@ const isReordering = ref(false);
 
 const toUpdateForm = (slider, extra = {}) => ({
     title_ar: slider.title_i18n?.ar || slider.title || '',
-    title_en: slider.title_i18n?.en || slider.title || '',
+    title_en: ownEnglish(slider.title_i18n?.en || slider.title, slider.title_i18n?.ar || slider.title),
     description_ar: slider.description_i18n?.ar || slider.description || '',
     description_en: slider.description_i18n?.en || slider.description || '',
     button_text_ar: slider.button_text_i18n?.ar || slider.button_text || '',
@@ -216,7 +210,7 @@ const openEditModal = (slider) => {
     const descObj = slider.description_i18n && typeof slider.description_i18n === 'object' ? slider.description_i18n : null;
     form.value = {
         title_ar: titleObj?.ar ?? slider.title ?? '',
-        title_en: titleObj?.en ?? '',
+        title_en: ownEnglish(titleObj?.en, titleObj?.ar ?? slider.title),
         description_ar: descObj?.ar ?? slider.description ?? '',
         description_en: descObj?.en ?? '',
         button_text_ar: slider.button_text_i18n?.ar ?? slider.button_text ?? '',
@@ -281,11 +275,6 @@ const submitForm = async () => {
     if (!hasText(form.value.title_ar)) {
         bilingual.reveal();
         triggerAlert('عنوان الشريحة بالعربي مطلوب', 'error');
-        return;
-    }
-    if (!hasText(form.value.title_en)) {
-        bilingual.reveal();
-        triggerAlert('عنوان الشريحة بالإنجليزية مطلوب', 'error');
         return;
     }
     // The English fields feed the English website: Arabic letters there would show Arabic text on the English site.
@@ -502,10 +491,7 @@ const bulkActions = computed(() => [
               <td class="col-info text-right">
                 <div class="image-title-cell">
                    <div class="slider-thumb">
-                      <img :src="normalizeSliderImage(slider.image)" v-if="slider.image" />
-                      <div class="img-placeholder" v-else>
-                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"/><polyline points="10 13 13 10 21 18"/><circle cx="8" cy="8" r="3"/></svg>
-                      </div>
+                      <SafeImage :src="normalizeSliderImage(slider.image)" :alt="slider.title_ar || slider.title || ''" />
                    </div>
                    <div class="info-text">
                       <span class="main-title">{{ slider.title_i18n?.[locale] || slider.title_i18n?.ar || slider.title }}</span>
@@ -576,7 +562,7 @@ const bulkActions = computed(() => [
               <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />
            </div>
 
-           <BilingualField class="form-group mb-4" required :ar="form.title_ar" :en="form.title_en" :invalid-en="hasArabicLetters(form.title_en)" testid="slider-title">
+           <BilingualField class="form-group mb-4" required="ar" :ar="form.title_ar" :en="form.title_en" :invalid-en="hasArabicLetters(form.title_en)" testid="slider-title">
               <template #label="{ lang }">
                  <label class="form-label" :for="`slider-title-${lang}`">{{ tx('العنوان', 'Title') }} <span class="req">*</span></label>
               </template>
@@ -652,7 +638,7 @@ const bulkActions = computed(() => [
         </div>
         <div class="modal-body p-0">
            <div class="view-image-full" v-if="currentSlider.image">
-              <img :src="normalizeSliderImage(currentSlider.image)" alt="Slider" />
+              <SafeImage :src="normalizeSliderImage(currentSlider.image)" alt="Slider" caption eager />
            </div>
            <div class="modal-body p-8">
               <div class="info-row">
@@ -755,7 +741,7 @@ const bulkActions = computed(() => [
 .data-table td { padding: 14px; border-bottom: 1px solid var(--table-border); vertical-align: middle; color: var(--text-main); font-size: 0.9rem; }
 
 .data-row:hover { background: var(--table-hover); }
-.state-row td { padding: 40px; color: #9ca3af; }
+.state-row td { padding: 40px; color: #6b7280; }
 
 .col-order { width: 110px; }
 .col-info { width: 300px; }
@@ -764,7 +750,7 @@ const bulkActions = computed(() => [
 .col-actions { width: 150px; }
 
 .order-controls { display: inline-flex; align-items: center; gap: 6px; }
-.drag-handle { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 30px; border-radius: 6px; color: #9ca3af; cursor: grab; transition: all 0.15s; }
+.drag-handle { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 30px; border-radius: 6px; color: #6b7280; cursor: grab; transition: all 0.15s; }
 .drag-handle:hover { background: #f3f4f6; color: #660033; }
 .drag-handle:active { cursor: grabbing; }
 .drag-handle.disabled { cursor: not-allowed; opacity: 0.35; }
@@ -789,13 +775,13 @@ const bulkActions = computed(() => [
 .copy-btn:hover { background: #dbeafe; }
 
 .status-badge-table { padding: 4px 10px; border-radius: 100px; font-size: 0.8rem; font-weight: 700; }
-.status-badge-table.active { background: #064e3b; color: #10b981; }
+.status-badge-table.active { background: #064e3b; color: #6ee7b7; }
 .status-badge-table.inactive { background: var(--bg-main); color: var(--text-muted); }
 .status-badge-table.scheduled { background: #431407; color: #f97316; }
 
 .actions-group { display: flex; gap: 8px; justify-content: center; }
 .action-btn { width: 32px; height: 32px; border-radius: 8px; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
-.action-btn.view { background: #f0f9ff; color: #0ea5e9; }
+.action-btn.view { background: #f0f9ff; color: #0369a1; }
 .action-btn.view:hover { background: #e0f2fe; }
 .action-btn.edit { background: #f3f4f6; color: #660033; }
 
@@ -829,7 +815,7 @@ const bulkActions = computed(() => [
 .image-preview-box { width: 100%; aspect-ratio: 16/7; background: var(--bg-main); border: 2px dashed var(--border-color); border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; transition: 0.3s; }
 .image-preview-box:hover { border-color: var(--primary); background: var(--bg-card); }
 .image-preview-box img { width: 100%; height: 100%; object-fit: cover; }
-.upload-placeholder { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #9ca3af; text-align: center; padding: 20px; }
+.upload-placeholder { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #6b7280; text-align: center; padding: 20px; }
 .upload-placeholder span { font-weight: 600; font-size: 0.9rem; color: #374151; }
 .upload-placeholder small { font-size: 0.75rem; }
 

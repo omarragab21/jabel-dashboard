@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { isDataWrite, markDataChanged } from '../utils/dataFreshness';
 import { clearAdminSessionArtifacts } from '../utils/adminSecurity';
+import { withEnglishFallback } from '../utils/englishFallback';
 
 const serverUrl = 'https://backend-tijara-plus-stage.be-kite.com/api';
 const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -100,7 +101,8 @@ export const classifyApiError = (error) => {
  */
 api.interceptors.request.use(config => {
   const storage = getStorage();
-  const lang = storage?.getItem('lang') || 'ar';
+  // `lang` on a call asks for that language, whatever the dashboard is showing.
+  const lang = config.lang || storage?.getItem('lang') || 'ar';
   config.headers['Accept-Language'] = lang;
 
   const requestId = config.headers['X-Request-ID'] || `jb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -130,6 +132,9 @@ api.interceptors.request.use(config => {
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (cleanPath.startsWith('/v1/dashboard/') || cleanPath.startsWith('/dashboard/')) {
+    config.data = withEnglishFallback(cleanPath, config.data);
   }
   return config;
 });

@@ -231,7 +231,7 @@
 
 
           <!-- Name -->
-          <BilingualField class="cm-field" required :ar="form.name_ar" :en="form.name_en" testid="category-name">
+          <BilingualField class="cm-field" required="ar" :ar="form.name_ar" :en="form.name_en" testid="category-name">
             <template #label="{ lang }">
               <label class="cm-label" :for="lang === 'ar' ? 'cm-name-ar' : 'cm-name-en'">{{ isSubForm ? tx('اسم القسم الفرعي', 'Sub-category name') : tx('اسم القسم', 'Category name') }} <span class="cm-req">*</span></label>
             </template>
@@ -404,6 +404,7 @@
 </template>
 
 <script setup>
+import { ownEnglish } from '../utils/englishFallback';
 import BulkActionBar from '../components/BulkActionBar.vue';
 import EditorPage from '../components/EditorPage.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
@@ -530,7 +531,7 @@ const formFromCategory = (cat) => {
   const descObj = cat.description_i18n && typeof cat.description_i18n === 'object' ? cat.description_i18n : null;
   return {
     name_ar: nameObj?.ar ?? cat.name ?? '',
-    name_en: nameObj?.en ?? '',
+    name_en: ownEnglish(nameObj?.en, nameObj?.ar),
     description_ar: descObj?.ar ?? cat.description ?? '',
     description_en: descObj?.en ?? '',
     parent_id: cat.parent_id || '',
@@ -679,7 +680,6 @@ const missingFields = computed(() => {
   // The image is required on add and on edit alike: a category saved without one is refused.
   if (!hasImage(imagePreview.value)) missing.push(isSubForm.value ? tx('صورة القسم الفرعي', 'sub-category image') : tx('صورة القسم', 'category image'));
   if (!nameFilled('ar')) missing.push(tx('الاسم بالعربية', 'Arabic name'));
-  if (!nameFilled('en')) missing.push(tx('الاسم بالإنجليزية', 'English name'));
   return missing;
 });
 const canSubmit = computed(() => missingFields.value.length === 0);
@@ -790,11 +790,6 @@ const submitForm = async () => {
   if (!nameFilled('ar')) {
     bilingual.reveal();
     triggerAlert('اسم القسم بالعربي مطلوب', 'error');
-    return;
-  }
-  if (!nameFilled('en')) {
-    bilingual.reveal();
-    triggerAlert('اسم القسم بالإنجليزية مطلوب', 'error');
     return;
   }
 
@@ -1180,7 +1175,7 @@ const bulkActions = computed(() => [
   background: transparent;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
-  color: #9ca3af;
+  color: #4b5563;
   transition: all 0.2s;
 }
 .action-btn:hover { background: #f3f4f6; }

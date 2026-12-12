@@ -45,7 +45,9 @@ export const toOverview = (data = {}) => {
       // Only the month has a comparison on the backend; null hides the trend.
       monthSalesPct: metrics.month_sales_pct === undefined || metrics.month_sales_pct === null ? null : Number(metrics.month_sales_pct),
       todayOrders: count(metrics.today_orders),
-      totalCustomers: count(metrics.total_customers),
+      // QA 2026-12-12 (item 2): the card showed 0 with 28 customers. Other names the API may use are read too; when
+      // none gives a number above 0, DashboardView counts the customers the way the customers page does.
+      totalCustomers: count(metrics.total_customers ?? metrics.customers_count ?? metrics.total_users ?? metrics.customers),
       totalProducts: count(metrics.total_products),
     },
     distribution: {
@@ -97,3 +99,7 @@ export const toChartSeries = (payload = {}) => list(payload.data ?? payload).map
   label: point.label || point.date || point.year_month || '',
   revenue: money(point.revenue),
 }));
+
+// The accounts the customers page lists (role user / customer); admins are not customers.
+export const isCustomerAccount = (user = {}) => ['user', 'customer'].includes(String(user.role || '').toLowerCase());
+export const countCustomers = (users = []) => list(users).filter(isCustomerAccount).length;

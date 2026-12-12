@@ -71,7 +71,7 @@
             </div>
             <div class="kpi-label">{{ t(`admin.finance.${card.key}`) }}</div>
             <div class="kpi-value">
-              <bdi :dir="moneyDir" class="money"><bdi dir="ltr" class="kpi-number">{{ formatAmount(card.value) }}</bdi><RiyalIcon /></bdi>
+              <RiyalAmount class="money kpi-number" :value="card.value" />
             </div>
             <div class="kpi-sub">{{ card.sub }}</div>
           </div>
@@ -104,7 +104,7 @@
                 <span v-if="index" class="formula-op">{{ part.op }}</span>
                 <span class="formula-chip" :class="'chip-' + part.kind" :data-key="part.key">
                   <span class="chip-label">{{ part.label }}</span>
-                  <bdi :dir="moneyDir" class="money chip-value"><bdi dir="ltr">{{ formatAmount(part.value) }}</bdi><RiyalIcon /></bdi>
+                  <RiyalAmount class="money chip-value" :value="part.value" />
                 </span>
               </template>
             </div>
@@ -121,7 +121,7 @@
                   <div class="product-main">
                     <div class="product-line">
                       <span class="product-name" :title="product.name">{{ product.name }}</span>
-                      <bdi :dir="moneyDir" class="money product-revenue"><bdi dir="ltr">{{ formatAmount(product.revenue) }}</bdi><RiyalIcon /></bdi>
+                      <RiyalAmount class="money product-revenue" :value="product.revenue" />
                     </div>
                     <div class="bar"><span class="bar-fill fill-maroon" :style="{ width: product.share + '%' }"></span></div>
                     <div class="product-meta">
@@ -143,7 +143,7 @@
               </div>
               <div class="risk-hero">
                 <span class="risk-label">{{ t('admin.finance.cancelled_amount') }}</span>
-                <bdi :dir="moneyDir" class="money risk-amount" data-testid="cancelled-amount"><bdi dir="ltr">{{ formatAmount(report.risk.cancelledAmount) }}</bdi><RiyalIcon /></bdi>
+                <RiyalAmount class="money risk-amount" data-testid="cancelled-amount" :value="report.risk.cancelledAmount" />
                 <span class="risk-sub" data-testid="cancelled-count">{{ t('admin.finance.cancelled_orders', { n: report.risk.cancelledCount }) }}</span>
               </div>
               <div class="risk-meter" data-testid="cancel-rate">
@@ -167,7 +167,7 @@
                 <div v-for="(part, index) in report.composition" :key="part.key" class="dist-row" :data-key="part.key">
                   <div class="dist-line">
                     <span class="dist-name">{{ t(`admin.finance.${part.key}`) }}</span>
-                    <span class="dist-figure"><bdi :dir="moneyDir" class="money"><bdi dir="ltr">{{ formatAmount(part.value) }}</bdi><RiyalIcon /></bdi><bdi dir="ltr" class="dist-share">{{ formatNumber(part.share) }}%</bdi></span>
+                    <span class="dist-figure"><RiyalAmount class="money" :value="part.value" /><bdi dir="ltr" class="dist-share">{{ formatNumber(part.share) }}%</bdi></span>
                   </div>
                   <div class="bar"><span class="bar-fill" :class="DIST_FILLS[index]" :style="{ width: part.share + '%' }"></span></div>
                 </div>
@@ -180,7 +180,7 @@
                 <div v-for="(row, index) in report.gateways" :key="row.method" class="dist-row" :data-key="row.method">
                   <div class="dist-line">
                     <span class="dist-name">{{ methodLabel(row.method) }} <small>· {{ t('admin.finance.transactions', { n: row.transactions }) }}</small></span>
-                    <span class="dist-figure"><bdi :dir="moneyDir" class="money"><bdi dir="ltr">{{ formatAmount(row.amount) }}</bdi><RiyalIcon /></bdi><bdi dir="ltr" class="dist-share">{{ formatNumber(row.share) }}%</bdi></span>
+                    <span class="dist-figure"><RiyalAmount class="money" :value="row.amount" /><bdi dir="ltr" class="dist-share">{{ formatNumber(row.share) }}%</bdi></span>
                   </div>
                   <div class="bar"><span class="bar-fill" :class="DIST_FILLS[index % DIST_FILLS.length]" :style="{ width: row.share + '%' }"></span></div>
                 </div>
@@ -206,7 +206,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Chart, registerables } from 'chart.js';
 import api from '../config/axios';
-import RiyalIcon from '../components/RiyalIcon.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
+import { formatMoneyText } from '../utils/money';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';
 import { useTheme } from '../composables/useTheme';
 import {
@@ -254,8 +255,6 @@ const formatDay = (day) => new Intl.DateTimeFormat(dateLocale.value, { day: 'num
 // Inputs show the day first: «02/11/2026» = day / month / year, read from the left.
 const formatInputDay = (day) => (isValidDay(day) ? day.split('-').reverse().join('/') : 'dd/mm/yyyy');
 const openPicker = (event) => { try { event.target.showPicker?.(); } catch { /* picker already open */ } };
-// Amounts read like Arabic text: the number, then «د.أ» to its left.
-const moneyDir = computed(() => (locale.value === 'ar' ? 'rtl' : 'ltr'));
 const formatDateTime = (value) => new Intl.DateTimeFormat(dateLocale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const periodText = computed(() => {
   const { start, end } = report.value.period;
@@ -385,7 +384,7 @@ function drawBridge() {
         legend: { display: false },
         tooltip: {
           rtl: locale.value === 'ar',
-          callbacks: { label: (ctx) => { const step = steps[ctx.dataIndex]; const sign = step.kind === 'sub' && step.value ? '−' : step.kind === 'add' ? '+' : ''; return ` \u200E${sign}${formatAmount(step.value)}\u200E ${cur.value}`; } },
+          callbacks: { label: (ctx) => { const step = steps[ctx.dataIndex]; const sign = step.kind === 'sub' && step.value ? '−' : step.kind === 'add' ? '+' : ''; return ` \u200E${sign}${formatMoneyText(step.value, cur.value)}`; } },
         },
       },
       scales: {
@@ -481,7 +480,7 @@ watch(isDark, drawBridge);
 .kpi-label { font-size: 0.85rem; color: #374151; margin-bottom: 0.9rem; }
 .kpi-value { font-size: 1.55rem; font-weight: 600; color: #111827; line-height: 1.2; }
 .kpi-sub { font-size: 0.75rem; color: #4b5563; margin-top: 0.4rem; }
-.money { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.money { display: inline-block; white-space: nowrap; }
 
 /* ─── Cards ────────────────────────────────────────────────────────────────── */
 .fin-card {

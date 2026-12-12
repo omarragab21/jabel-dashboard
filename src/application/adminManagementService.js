@@ -1,5 +1,6 @@
 import tijaraAdminApi from '../infrastructure/api/tijaraAdminApi';
-import { dataFromResponse, listFromResponse } from '../domain/catalog/adminCatalog';
+import { readAllPages } from '../utils/pagination';
+import { dataFromResponse } from '../domain/catalog/adminCatalog';
 import {
   toAdminSlider,
   toAdminSliderPayload,
@@ -18,16 +19,7 @@ const mapResponse = (response, mapper) => {
   return data && typeof data === 'object' && !Array.isArray(data) ? mapper(data) : null;
 };
 
-const mapList = async (request, mapper, params = {}) => {
-  const first = await request({ ...params, page: 1 });
-  const items = [...listFromResponse(first.data)];
-  const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
-  for (let page = 2; page <= lastPage; page += 1) {
-    const next = await request({ ...params, page });
-    items.push(...listFromResponse(next.data));
-  }
-  return items.map(mapper);
-};
+const mapList = async (request, mapper, params = {}) => (await readAllPages(request, params, { maxPages: MAX_PAGES })).map(mapper);
 
 const toAdminReview = (raw = {}) => ({
   ...raw,
@@ -50,11 +42,7 @@ export const adminManagementService = {
     return { transaction: data.transaction || null, wallet: toWallet(data.wallet) };
   }),
   listUserWishlist: async (id, params = {}) => {
-    const rows = [];
-    const first = await tijaraAdminApi.getUserWishlist(id, { ...params, page: 1 });
-    rows.push(...listFromResponse(first.data));
-    const lastPage = Math.min(Number(first.data?.meta?.last_page) || 1, MAX_PAGES);
-    for (let page = 2; page <= lastPage; page += 1) rows.push(...listFromResponse((await tijaraAdminApi.getUserWishlist(id, { ...params, page })).data));
+    const rows = await readAllPages((query) => tijaraAdminApi.getUserWishlist(id, query), params, { maxPages: MAX_PAGES });
     return toWishlistItems(rows);
   },
   // `role=admin` returns the admin and super_admin accounts together; customers and role-less accounts are left out.

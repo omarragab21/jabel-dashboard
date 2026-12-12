@@ -1,4 +1,4 @@
-import { sanitizeAssetUrl } from '../utils/adminSecurity.js';
+import { resolveAssetUrl } from '../utils/adminSecurity.js';
 import { sanitizeUrl } from '../utils/sanitize.js';
 import { toPermissionsPayload } from './admins/permissions.js';
 
@@ -14,7 +14,8 @@ const localized = (translations, field, fallback = '') => ({
 
 const imageUrl = (value) => {
   if (!value) return '';
-  if (typeof value === 'string') return sanitizeAssetUrl(value, '');
+  // Storage paths sent without a host resolve on the backend (QA 2026-12-12, item 5: the first slider had no picture).
+  if (typeof value === 'string') return resolveAssetUrl(value);
   return imageUrl(value.image_url || value.url || value.image || value.path);
 };
 

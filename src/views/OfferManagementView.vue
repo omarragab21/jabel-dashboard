@@ -12,7 +12,7 @@
         </div>
         <div>
           <h2 class="page-title">{{ tx('إدارة العروض', 'Offers') }}</h2>
-          <p class="page-subtitle">{{ tx('إنشاء وإدارة العروض الترويجية', 'Create and manage promotional offers') }}</p>
+          <p class="page-subtitle">{{ tx('خصم على منتجات محددة، أو اشترِ واحصل مجانًا، لمدة تحددها', 'A discount, or buy-and-get-free, on chosen products for a period') }}</p>
         </div>
       </div>
       <button class="add-btn" data-testid="create-offer" @click="openCreate">
@@ -66,13 +66,14 @@
       <ColumnPicker table-key="offers" class="toolbar-columns" />
       <div class="search-box">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" v-model="searchQuery" :placeholder="tx('بحث باسم العرض...', 'Search offers...')" class="search-input" data-testid="offers-search" />
+        <input type="search" name="offers-filter" autocomplete="off" v-model="searchQuery" :placeholder="tx('بحث باسم العرض...', 'Search offers...')" class="search-input" data-testid="offers-search" />
       </div>
       <div class="filter-select">
         <select v-model="typeFilter" class="form-select" data-testid="offers-type-filter">
           <option value="">{{ tx('كل العروض', 'All offers') }}</option>
-          <option value="percentage">{{ tx('نسبة مئوية', 'Percentage') }}</option>
-          <option value="fixed">{{ tx('مبلغ ثابت', 'Fixed amount') }}</option>
+          <option value="discount">{{ typeLabel('discount') }}</option>
+          <option value="bundle">{{ typeLabel('bundle') }}</option>
+          <option value="combined">{{ typeLabel('combined') }}</option>
         </select>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="select-icon" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
@@ -111,7 +112,9 @@
             <th>{{ tx('الإجراءات', 'Actions') }}</th>
           </tr>
         </thead>
-        <TransitionGroup tag="tbody" name="row-move">
+        <!-- Not inside the TransitionGroup: it removes a leaving row only on the next painted frame, so "Loading..."
+             stayed above the loaded rows in a tab that was not painting. -->
+        <tbody v-if="loading || loadFailed || filteredOffers.length === 0">
           <tr v-if="loading" key="state-loading" class="state-row"><td colspan="11">{{ tx('جاري التحميل...', 'Loading...') }}</td></tr>
           <tr v-else-if="loadFailed" key="state-failed" class="state-row"><td colspan="11">
             {{ tx('تعذّر تحميل العروض من الخادم.', 'Could not load the offers from the server.') }}
@@ -123,7 +126,8 @@
               <span>{{ offers.length ? tx('لا توجد عروض مطابقة', 'No matching offers') : tx('لا توجد عروض بعد', 'No offers yet') }}</span>
             </div>
           </td></tr>
-          <template v-else>
+        </tbody>
+        <TransitionGroup v-else tag="tbody" name="row-move">
             <tr v-for="offer in pagedOffers" :key="offer.id" class="data-row" data-testid="offer-row" v-bind="drag.rowBindings(offer)" :class="{ 'is-selected': bulk.isSelected(offer.id) }" :data-bulk-id="offer.id">
               <td class="bulk-col" @click.stop><input type="checkbox" class="bulk-check" :checked="bulk.isSelected(offer.id)" :aria-label="tx('تحديد', 'Select')" data-testid="bulk-row" @click="bulk.toggle(offer.id, $event)" /></td>
               <td class="col-drag">
@@ -136,8 +140,8 @@
                   <span class="offer-name">{{ displayName(offer) }}</span>
                 </div>
               </td>
-              <td><span class="type-text">{{ offer.type === 'fixed' ? tx('مبلغ ثابت', 'Fixed amount') : tx('نسبة مئوية', 'Percentage') }}</span></td>
-              <td><span class="discount-pill" dir="ltr" data-testid="offer-value">{{ discountLabel(offer) }}</span></td>
+              <td><span class="type-text">{{ typeLabel(offer.offer_type) }}</span></td>
+              <td><span class="discount-pill" dir="auto" data-testid="offer-value">{{ dealLabel(offer) }}</span></td>
               <td>
                 <span v-if="!coversAllProducts(offer)" class="scope-text">{{ offer.products_count }} {{ tx('منتج محدد', 'selected products') }}</span>
                 <span v-else class="scope-text">{{ tx('جميع المنتجات', 'All products') }}</span>
@@ -145,11 +149,10 @@
               <td>{{ formatDate(offer.start_date) }}</td>
               <td>{{ formatDate(offer.end_date) }}</td>
               <td>
-                <div v-if="usageFor(offer)" class="usage-cell" data-testid="offer-usage" :title="usageTitle(offer)">
-                  <strong>{{ usageFor(offer).orders }}</strong>
-                  <small>{{ tx('طلب', 'orders') }} · {{ usageFor(offer).customers }} {{ tx('عميل', 'customers') }}</small>
+                <div class="usage-cell" data-testid="offer-usage">
+                  <strong>{{ offer.total_uses }}</strong>
+                  <small>{{ offer.max_uses ? `${tx('من', 'of')} ${offer.max_uses}` : tx('بلا حد', 'no limit') }}</small>
                 </div>
-                <span v-else class="usage-cell muted" data-testid="offer-usage" :title="usageLoading ? tx('جاري الحساب...', 'Counting...') : tx('تعذّر حساب الاستخدامات', 'Could not count the usage')">{{ usageLoading ? '…' : '—' }}</span>
               </td>
               <td><span :class="['status-badge-table', offer.status]" data-testid="offer-status">{{ formatStatus(offer.status) }}</span></td>
               <td>
@@ -181,7 +184,6 @@
                 </div>
               </td>
             </tr>
-          </template>
         </TransitionGroup>
       </table>
       <BulkActionBar :bulk="bulk" :actions="bulkActions" file-name="offers" :label-of="displayName" />
@@ -212,13 +214,13 @@
       @back="closeModal"
     >
 
-        <div v-if="editingId && usageFor(editingOffer)" class="usage-box" data-testid="offer-usage-info">
+        <div v-if="editingOffer" class="usage-box" data-testid="offer-usage-info">
           <strong>{{ tx('الاستخدامات', 'Usage') }}</strong>
-          <span>{{ usageTitle(editingOffer) }}</span>
+          <span>{{ editingOffer.total_uses }}{{ editingOffer.max_uses ? ` / ${editingOffer.max_uses}` : '' }}</span>
         </div>
         <form @submit.prevent="saveOffer" class="offer-form" novalidate>
           <div class="form-section">
-            <BilingualField required :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!errors.name_ar" :invalid-en="!!errors.name_en" testid="offer-name">
+            <BilingualField required="ar" :ar="form.name_ar" :en="form.name_en" :invalid-ar="!!errors.name_ar" :invalid-en="!!errors.name_en" testid="offer-name">
               <template #label="{ lang }">
                 <label class="form-label" :for="`offer-name-${lang}`">{{ tx('اسم العرض', 'Offer name') }} <span class="req">*</span></label>
               </template>
@@ -226,7 +228,18 @@
                 <input v-show="lang === 'ar'" id="offer-name-ar" type="text" v-model="form.name_ar" :class="['form-control', { invalid: errors.name_ar }]" dir="rtl" placeholder="مثال: خصم الصيف الكبير" data-testid="offer-name-ar" />
                 <input v-show="lang === 'en'" id="offer-name-en" type="text" v-model="form.name_en" :class="['form-control', 'ltr-text', { invalid: errors.name_en }]" dir="ltr" placeholder="e.g. Summer Big Discount" data-testid="offer-name-en" />
                 <span v-if="lang === 'ar' && errors.name_ar" class="field-error" data-testid="err-name-ar">{{ tx('اسم العرض بالعربي مطلوب', 'The Arabic name is required') }}</span>
-                <span v-if="lang === 'en' && errors.name_en" class="field-error" data-testid="err-name-en">{{ tx('اسم العرض بالإنجليزي مطلوب', 'The English name is required') }}</span>
+              </template>
+            </BilingualField>
+          </div>
+
+          <div class="form-section">
+            <BilingualField :ar="form.description_ar" :en="form.description_en" testid="offer-description">
+              <template #label="{ lang }">
+                <label class="form-label" :for="`offer-desc-${lang}`">{{ tx('وصف قصير (اختياري)', 'Short description (optional)') }}</label>
+              </template>
+              <template #default="{ lang }">
+                <textarea v-show="lang === 'ar'" id="offer-desc-ar" v-model="form.description_ar" class="form-control" dir="rtl" rows="2" data-testid="offer-description-ar"></textarea>
+                <textarea v-show="lang === 'en'" id="offer-desc-en" v-model="form.description_en" class="form-control ltr-text" dir="ltr" rows="2" data-testid="offer-description-en"></textarea>
               </template>
             </BilingualField>
           </div>
@@ -252,30 +265,84 @@
 
           <div class="form-section">
             <label class="form-label">{{ tx('نوع العرض', 'Offer type') }} <span class="req">*</span></label>
-            <div class="type-grid" role="radiogroup">
-              <button type="button" role="radio" :aria-checked="form.type === 'percentage'" :class="['type-card', { active: form.type === 'percentage' }]" data-testid="type-percentage" @click="form.type = 'percentage'">
-                <span class="type-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
-                <span><strong>{{ tx('نسبة مئوية %', 'Percentage %') }}</strong><small>{{ tx('خصم بنسبة من السعر', 'A percentage off the price') }}</small></span>
-              </button>
-              <button type="button" role="radio" :aria-checked="form.type === 'fixed'" :class="['type-card', { active: form.type === 'fixed' }]" data-testid="type-fixed" @click="form.type = 'fixed'">
-                <span class="type-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-                <span><strong>{{ tx('مبلغ ثابت', 'Fixed amount') }}</strong><small>{{ tx('خصم مبلغ محدد', 'A set amount off the price') }}</small></span>
+            <div class="type-grid three" role="radiogroup">
+              <button v-for="card in typeCards" :key="card.key" type="button" role="radio" :aria-checked="form.offer_type === card.key" :class="['type-card', { active: form.offer_type === card.key }]" :data-testid="`type-${card.key}`" @click="form.offer_type = card.key">
+                <span class="type-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" v-html="card.icon"></svg></span>
+                <span><strong>{{ typeLabel(card.key) }}</strong><small>{{ card.hint }}</small></span>
               </button>
             </div>
           </div>
 
-          <div class="form-section">
-            <label class="form-label">{{ form.type === 'fixed' ? `مبلغ الخصم (${cur})` : tx('نسبة الخصم (%)', 'Discount (%)') }} <span class="req">*</span></label>
-            <div class="input-suffix">
-              <input
-                type="number" inputmode="decimal" step="any" min="0" :max="form.type === 'percentage' ? 100 : undefined"
-                v-model="form.value" :class="['form-control', 'no-spin', { invalid: errors.value }]"
-                :placeholder="form.type === 'fixed' ? '10' : '25'" data-testid="offer-value-input" @wheel="$event.target.blur()"
-              />
-              <span class="suffix">{{ form.type === 'fixed' ? cur : '%' }}</span>
+          <div v-if="usesDiscount(form.offer_type)" class="form-section rule-box" data-testid="offer-discount-box">
+            <label class="form-label">{{ tx('الخصم', 'Discount') }} <span class="req">*</span></label>
+            <div class="pricing-mode-toggle" role="radiogroup">
+              <button type="button" class="mode-btn" role="radio" :aria-checked="form.rule_source === 'new'" :class="{ active: form.rule_source === 'new' }" data-testid="rule-new" @click="form.rule_source = 'new'">{{ tx('قيمة لهذا العرض', 'A value for this offer') }}</button>
+              <button type="button" class="mode-btn" role="radio" :aria-checked="form.rule_source === 'saved'" :class="{ active: form.rule_source === 'saved' }" data-testid="rule-saved" @click="form.rule_source = 'saved'">{{ tx('قاعدة خصم محفوظة', 'A saved discount rule') }}</button>
             </div>
-            <span v-if="errors.value === 'required'" class="field-error" data-testid="err-value">{{ form.type === 'fixed' ? tx('اكتب مبلغ الخصم', 'Enter the discount amount') : tx('اكتب نسبة الخصم', 'Enter the discount percentage') }}</span>
-            <span v-else-if="errors.value === 'too_high'" class="field-error" data-testid="err-value">{{ tx('النسبة لا يمكن أن تزيد عن 100%', 'The percentage cannot be more than 100%') }}</span>
+
+            <template v-if="form.rule_source === 'saved'">
+              <select v-model="form.discount_id" :class="['form-control', { invalid: errors.discount_id }]" data-testid="offer-rule-select">
+                <option value="">{{ tx('اختر قاعدة...', 'Choose a rule...') }}</option>
+                <option v-for="rule in rules" :key="rule.id" :value="String(rule.id)">#{{ rule.id }} · {{ ruleText(rule) }}</option>
+              </select>
+              <span v-if="errors.discount_id" class="field-error" data-testid="err-rule">{{ tx('اختر قاعدة خصم', 'Choose a discount rule') }}</span>
+              <router-link to="/admin/discount-rules" class="rule-link">{{ tx('إدارة قواعد الخصم', 'Manage discount rules') }}</router-link>
+            </template>
+
+            <template v-else>
+              <div class="pricing-mode-toggle" role="radiogroup">
+                <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'percentage'" :class="{ active: form.type === 'percentage' }" data-testid="type-percentage" @click="form.type = 'percentage'">{{ tx('نسبة مئوية %', 'Percentage %') }}</button>
+                <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'fixed'" :class="{ active: form.type === 'fixed' }" data-testid="type-fixed" @click="form.type = 'fixed'">{{ tx('مبلغ ثابت', 'Fixed amount') }}</button>
+              </div>
+              <div class="form-grid" :class="{ three: form.type === 'percentage' }">
+                <div class="form-group">
+                  <label class="form-label">{{ form.type === 'fixed' ? tx('مبلغ الخصم', 'Amount off') : tx('نسبة الخصم', 'Percent off') }}</label>
+                  <div class="input-suffix">
+                    <input type="number" inputmode="decimal" step="any" min="0" v-model="form.value" :class="['form-control', 'no-spin', { invalid: errors.value }]" :placeholder="form.type === 'fixed' ? '10' : '25'" data-testid="offer-value-input" @wheel="$event.target.blur()" />
+                    <span class="suffix">{{ form.type === 'fixed' ? cur : '%' }}</span>
+                  </div>
+                  <span v-if="errors.value === 'required'" class="field-error" data-testid="err-value">{{ tx('اكتب قيمة أكبر من صفر', 'Enter a value above zero') }}</span>
+                  <span v-else-if="errors.value === 'too_high'" class="field-error" data-testid="err-value">{{ tx('النسبة لا يمكن أن تزيد عن 100%', 'The percentage cannot be more than 100%') }}</span>
+                </div>
+                <div v-if="form.type === 'percentage'" class="form-group">
+                  <label class="form-label">{{ tx('أقصى خصم (اختياري)', 'Maximum discount (optional)') }}</label>
+                  <div class="input-suffix">
+                    <input type="number" step="any" min="0" v-model="form.max_discount_amount" :class="['form-control', 'no-spin', { invalid: errors.max_discount_amount }]" data-testid="offer-max-discount" @wheel="$event.target.blur()" />
+                    <span class="suffix">{{ cur }}</span>
+                  </div>
+                  <span v-if="errors.max_discount_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">{{ tx('أقل قيمة للطلب (اختياري)', 'Minimum order (optional)') }}</label>
+                  <div class="input-suffix">
+                    <input type="number" step="any" min="0" v-model="form.min_order_amount" :class="['form-control', 'no-spin', { invalid: errors.min_order_amount }]" data-testid="offer-min-order" @wheel="$event.target.blur()" />
+                    <span class="suffix">{{ cur }}</span>
+                  </div>
+                  <span v-if="errors.min_order_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div v-if="usesBuyGet(form.offer_type)" class="form-section rule-box" data-testid="offer-buyget-box">
+            <label class="form-label">{{ tx('اشترِ واحصل', 'Buy and get') }} <span class="req">*</span></label>
+            <div class="form-grid three">
+              <div class="form-group">
+                <label class="form-label">{{ tx('يشتري العميل', 'Customer buys') }}</label>
+                <input type="number" step="1" min="1" v-model="form.buy_quantity" :class="['form-control', 'no-spin', { invalid: errors.buy_quantity }]" placeholder="2" data-testid="offer-buy-qty" @wheel="$event.target.blur()" />
+                <span v-if="errors.buy_quantity" class="field-error" data-testid="err-buy">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
+              </div>
+              <div class="form-group">
+                <label class="form-label">{{ tx('ويحصل مجانًا على', 'And gets free') }}</label>
+                <input type="number" step="1" min="1" v-model="form.get_quantity" :class="['form-control', 'no-spin', { invalid: errors.get_quantity }]" placeholder="1" data-testid="offer-get-qty" @wheel="$event.target.blur()" />
+                <span v-if="errors.get_quantity" class="field-error" data-testid="err-get">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
+              </div>
+              <div class="form-group">
+                <label class="form-label">{{ tx('أقصى مجاني للطلب (اختياري)', 'Max free per order (optional)') }}</label>
+                <input type="number" step="1" min="1" v-model="form.max_free_per_order" :class="['form-control', 'no-spin', { invalid: errors.max_free_per_order }]" data-testid="offer-max-free" @wheel="$event.target.blur()" />
+                <span v-if="errors.max_free_per_order" class="field-error">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
+              </div>
+            </div>
           </div>
 
           <div class="form-section">
@@ -314,15 +381,23 @@
 
           <div class="form-grid">
             <div class="form-group">
-              <label class="form-label">{{ tx('تاريخ البداية', 'Start date') }} <span class="req">*</span></label>
-              <input type="date" lang="en-GB" v-model="form.start_date" :class="['form-control', { invalid: errors.start_date }]" data-testid="offer-start" />
-              <span v-if="errors.start_date" class="field-error" data-testid="err-start">{{ tx('حدد تاريخ البداية', 'Pick the start date') }}</span>
+              <label class="form-label">{{ tx('تاريخ البداية', 'Start date') }}</label>
+              <input type="date" lang="en-GB" v-model="form.start_date" class="form-control" data-testid="offer-start" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ tx('تاريخ النهاية', 'End date') }} <span class="req">*</span></label>
+              <label class="form-label">{{ tx('تاريخ النهاية (فارغ = بدون انتهاء)', 'End date (empty = never ends)') }}</label>
               <input type="date" lang="en-GB" v-model="form.end_date" :min="form.start_date || undefined" :class="['form-control', { invalid: errors.end_date }]" data-testid="offer-end" />
-              <span v-if="errors.end_date === 'required'" class="field-error" data-testid="err-end">{{ tx('حدد تاريخ النهاية', 'Pick the end date') }}</span>
-              <span v-else-if="errors.end_date === 'before_start'" class="field-error" data-testid="err-end">{{ tx('تاريخ النهاية قبل تاريخ البداية', 'The end date is before the start date') }}</span>
+              <span v-if="errors.end_date" class="field-error" data-testid="err-end">{{ tx('تاريخ النهاية قبل تاريخ البداية', 'The end date is before the start date') }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">{{ tx('أقصى عدد استخدام (اختياري)', 'Total uses limit (optional)') }}</label>
+              <input type="number" step="1" min="1" v-model="form.max_uses" :class="['form-control', 'no-spin', { invalid: errors.max_uses }]" data-testid="offer-max-uses" @wheel="$event.target.blur()" />
+              <span v-if="errors.max_uses" class="field-error">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">{{ tx('أقصى استخدام لكل عميل (اختياري)', 'Uses per customer (optional)') }}</label>
+              <input type="number" step="1" min="1" v-model="form.max_per_customer" :class="['form-control', 'no-spin', { invalid: errors.max_per_customer }]" data-testid="offer-max-per-customer" @wheel="$event.target.blur()" />
+              <span v-if="errors.max_per_customer" class="field-error">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
             </div>
           </div>
 
@@ -355,6 +430,7 @@
 </template>
 
 <script setup>
+import { serverMessage } from '../utils/apiMessage';
 import EditorPage from '../components/EditorPage.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
 import BulkActionBar from '../components/BulkActionBar.vue';
@@ -366,7 +442,9 @@ import { apiErrorMessage } from '../utils/apiMessage';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useAdminText } from '../composables/useAdminText';
 import adminCatalogService from '../application/adminCatalogService';
-import { offerUsage, promotionDiscountLabel, promotionFormFrom, toPromotionPayload, validatePromotionForm } from '../domain/catalog/adminCatalog';
+import {
+  catalogProductIds, emptyOfferForm, offerDealLabel, offerFormFrom, ruleLabel, toOfferPayload, usesBuyGet, usesDiscount, validateOfferForm,
+} from '../domain/offers/offers';
 import ImageCropModal from '../components/ImageCropModal.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useDialog } from '../composables/useDialog';
@@ -393,8 +471,9 @@ const loadFailed = ref(false);
 const saving = ref(false);
 const togglingId = ref(null);
 const deletingId = ref(null);
-const usageByOffer = ref({});
-const usageLoading = ref(false);
+const rules = ref([]);
+// The offer being edited, as the API returned it (to keep a rule that did not change).
+const original = ref(null);
 const showModal = ref(false);
 const editingId = ref(null);
 // Each Arabic / English field has its own language switch (BilingualField); this resets or reveals them all.
@@ -421,12 +500,7 @@ const triggerAlert = (message, type = 'success') => {
   alertTimer = setTimeout(() => { showAlert.value = false; }, 3000);
 };
 
-const emptyForm = () => ({
-  name_ar: '', name_en: '',
-  type: 'percentage', value: '', applies_to: 'all', selected_products: [],
-  start_date: '', end_date: '', is_active: true,
-});
-const form = ref(emptyForm());
+const form = ref(emptyOfferForm());
 const imageFile = ref(null);
 const imagePreview = ref(null);
 const fileInputRef = ref(null);
@@ -468,12 +542,20 @@ const recropCurrentImage = async () => {
 };
 
 // Mistakes are shown only after the first save attempt, and follow the form as it is fixed.
-const errors = computed(() => (submitted.value ? validatePromotionForm(form.value) : {}));
+const errors = computed(() => (submitted.value ? validateOfferForm(form.value) : {}));
 
 const formatDate = (value) => (value ? String(value).slice(0, 10) : '—');
 const lang = computed(() => (locale.value === 'en' ? 'en' : 'ar'));
 const displayName = (offer) => offer.name_i18n?.[lang.value] || offer.name_i18n?.ar || offer.name_i18n?.en || offer.name || `${tx('عرض', 'Offer')} #${offer.id}`;
-const discountLabel = (offer) => promotionDiscountLabel(offer, cur.value);
+const dealLabel = (offer) => offerDealLabel(offer, { currency: cur.value, lang: lang.value });
+const ruleText = (rule) => `${ruleLabel(rule, cur.value)}${rule.is_active ? '' : ` (${tx('متوقفة', 'off')})`}`;
+const TYPE_LABELS = { discount: ['خصم', 'Discount'], bundle: ['اشترِ واحصل', 'Buy & get'], combined: ['خصم + هدية', 'Discount + free'] };
+const typeLabel = (type) => tx(...(TYPE_LABELS[type] || TYPE_LABELS.discount));
+const typeCards = computed(() => [
+  { key: 'discount', hint: tx('نسبة أو مبلغ من السعر', 'A percentage or amount off'), icon: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>' },
+  { key: 'bundle', hint: tx('قطع مجانية عند الشراء', 'Free items when buying'), icon: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>' },
+  { key: 'combined', hint: tx('الاثنين معًا', 'Both together'), icon: '<path d="M12 5v14M5 12h14"/>' },
+]);
 const formatStatus = (status) => {
   const labels = { active: ['نشط', 'Active'], paused: ['موقوف', 'Paused'], expired: ['منتهي', 'Expired'], scheduled: ['مجدول', 'Scheduled'] };
   return labels[status] ? tx(...labels[status]) : status;
@@ -500,7 +582,7 @@ const filteredOffers = computed(() => {
       || (offer.name_i18n?.ar || '').toLowerCase().includes(q)
       || (offer.name_i18n?.en || '').toLowerCase().includes(q)
       || (offer.name || '').toLowerCase().includes(q);
-    const typeMatch = !typeFilter.value || offer.type === typeFilter.value;
+    const typeMatch = !typeFilter.value || offer.offer_type === typeFilter.value;
     const statusMatch = !statusFilter.value || offer.status === statusFilter.value;
     const start = offer.start_date ? String(offer.start_date).slice(0, 10) : '';
     const end = offer.end_date ? String(offer.end_date).slice(0, 10) : '';
@@ -518,43 +600,17 @@ const pageTo = computed(() => Math.min(page.value * PAGE_SIZE, filteredOffers.va
 watch([searchQuery, typeFilter, statusFilter, startDateFilter, endDateFilter], () => { page.value = 1; });
 watch(pageCount, (count) => { if (page.value > count) page.value = count; });
 
+const allProductIds = computed(() => catalogProductIds(products.value));
 // The API only holds chosen products, so an offer on every product of the catalog reads as "all products".
-const coversAllProducts = (offer) => products.value.length > 0 && offer.products_count >= products.value.length;
+const coversAllProducts = (offer) => products.value.length > 0 && offer.products_count >= allProductIds.value.length;
 
-// How often each offer was used, counted from the orders (the API keeps no counter). Never blocks the list.
-const loadUsage = async (list) => {
-  usageLoading.value = true;
-  try {
-    const [orders, details] = await Promise.all([
-      adminCatalogService.listOrdersForUsage(),
-      Promise.allSettled(list.map((offer) => adminCatalogService.getPromotion(offer.id))),
-    ]);
-    const next = {};
-    details.forEach((result, index) => {
-      if (result.status === 'fulfilled') next[list[index].id] = offerUsage({ ...list[index], ...result.value }, orders);
-    });
-    usageByOffer.value = next;
-  } catch {
-    usageByOffer.value = {};
-  } finally {
-    usageLoading.value = false;
-  }
-};
-const usageFor = (offer) => (offer ? usageByOffer.value[offer.id] || null : null);
-const usageTitle = (offer) => {
-  const usage = usageFor(offer);
-  return usage
-    ? tx(`استخدمه ${usage.customers} عميل في ${usage.orders} طلب (${usage.units} قطعة)`, `Used by ${usage.customers} customers in ${usage.orders} orders (${usage.units} items)`)
-    : '';
-};
 const editingOffer = computed(() => offers.value.find((offer) => String(offer.id) === String(editingId.value)) || null);
 
 const fetchOffers = async ({ silent = false, strict = false } = {}) => {
   if (!silent) loading.value = true;
   loadFailed.value = false;
   try {
-    offers.value = await adminCatalogService.listPromotions();
-    if (!silent) loadUsage(offers.value);
+    offers.value = await adminCatalogService.listOffers();
   } catch (error) {
     // A silent refresh (after a reorder) keeps the table as it is; only the reorder itself reports the problem.
     if (strict) throw error;
@@ -570,10 +626,16 @@ const fetchOffers = async ({ silent = false, strict = false } = {}) => {
 const fetchProducts = async () => {
   try { products.value = await adminCatalogService.listAllProducts({ per_page: 100 }); } catch { products.value = []; }
 };
+// The saved rules an offer can use (an admin without the discount-rules permission just sees an empty list).
+const fetchRules = async () => {
+  try { rules.value = await adminCatalogService.listDiscountRules({ per_page: 100 }); } catch { rules.value = []; }
+};
 
 const openCreate = () => {
   editingId.value = null;
-  form.value = emptyForm();
+  original.value = null;
+  form.value = emptyOfferForm();
+  fetchRules();
   imageFile.value = null;
   imagePreview.value = null;
   submitted.value = false;
@@ -589,10 +651,13 @@ const openEdit = async (offer) => {
   submitted.value = false;
   bilingual.reset();
   productSearch.value = '';
-  // The list does not carry the chosen products: read the offer before showing its form.
+  fetchRules();
+  // Read the offer itself (its products and rules) before showing the form.
   let detailed = offer;
-  try { detailed = await adminCatalogService.getPromotion(offer.id); } catch { detailed = offer; }
-  form.value = { ...emptyForm(), ...promotionFormFrom({ ...offer, ...detailed }, products.value.map((product) => product.id)) };
+  try { detailed = await adminCatalogService.getOffer(offer.id); } catch { detailed = offer; }
+  original.value = detailed;
+  imagePreview.value = offerImage(detailed);
+  form.value = offerFormFrom(detailed, allProductIds.value);
   showModal.value = true;
 };
 
@@ -623,14 +688,8 @@ const reorderOffers = async (list) => {
   if (!changes.length) return;
   const rollback = applyPositions(changes);
   try {
-    const allProductIds = products.value.map((product) => product.id);
-    for (const { item, position } of changes) {
-      // The list does not carry the chosen products and the update needs them, so the offer is read first.
-      let detailed = item;
-      try { detailed = await adminCatalogService.getPromotion(item.id); } catch { detailed = item; }
-      const formForOffer = promotionFormFrom({ ...item, ...detailed }, allProductIds);
-      await adminCatalogService.updatePromotion(item.id, toPromotionPayload({ ...formForOffer, sort_order: position }, allProductIds));
-    }
+    // An update is partial: only the position is sent, the rest of the offer stays as it is.
+    for (const { item, position } of changes) await adminCatalogService.updateOffer(item.id, { sort_order: position });
     await fetchOffers({ silent: true, strict: true });
     if (!orderPersisted(list, offers.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
     triggerAlert('تم تحديث ترتيب العروض');
@@ -671,15 +730,10 @@ const toggleAllProducts = () => {
   }
 };
 
-const apiMessage = (error, fallback) => {
-  const data = error.response?.data;
-  if (data?.errors) return Object.values(data.errors)[0]?.[0] || fallback;
-  return data?.message || fallback;
-};
 
 const saveOffer = async () => {
   submitted.value = true;
-  const found = validatePromotionForm(form.value);
+  const found = validateOfferForm(form.value);
   if (Object.keys(found).length) {
     // The name field switches to the missing language and shakes.
     bilingual.reveal();
@@ -687,18 +741,21 @@ const saveOffer = async () => {
   }
   saving.value = true;
   try {
-    const payload = toPromotionPayload(form.value, products.value.map((product) => product.id));
+    const payload = toOfferPayload(form.value, { allProductIds: allProductIds.value, original: original.value });
     if (editingId.value) {
-      await adminCatalogService.updatePromotion(editingId.value, payload, imageFile.value);
+      await adminCatalogService.updateOffer(editingId.value, payload, imageFile.value);
       triggerAlert('تم تحديث العرض بنجاح');
     } else {
-      await adminCatalogService.createPromotion(payload, imageFile.value);
+      await adminCatalogService.createOffer(payload, imageFile.value);
+      // A search or filter left from before must not hide the offer just made.
+      clearFilters();
       triggerAlert('تم إنشاء العرض بنجاح');
     }
     showModal.value = false;
-    await fetchOffers();
+    // The list stays on screen while it is read again.
+    await fetchOffers({ silent: offers.value.length > 0 });
   } catch (error) {
-    triggerAlert(apiMessage(error, 'فشل حفظ العرض'), 'error');
+    triggerAlert(serverMessage(error, 'فشل حفظ العرض'), 'error');
   } finally {
     saving.value = false;
   }
@@ -715,11 +772,11 @@ const deleteOffer = async (offer) => {
   if (!ok) return;
   deletingId.value = offer.id;
   try {
-    await adminCatalogService.deletePromotion(offer.id);
+    await adminCatalogService.deleteOffer(offer.id);
     triggerAlert('تم حذف العرض');
     await fetchOffers();
   } catch (error) {
-    triggerAlert(apiMessage(error, 'تعذّر حذف العرض'), 'error');
+    triggerAlert(serverMessage(error, 'تعذّر حذف العرض'), 'error');
   } finally {
     deletingId.value = null;
   }
@@ -730,11 +787,11 @@ const toggleOffer = async (offer) => {
   togglingId.value = offer.id;
   const turnOn = !offer.is_active;
   try {
-    await adminCatalogService.togglePromotion(offer.id);
+    await adminCatalogService.toggleOffer(offer.id);
     triggerAlert(turnOn ? 'تم تفعيل العرض' : 'تم إيقاف العرض');
     await fetchOffers();
   } catch (error) {
-    triggerAlert(apiMessage(error, 'تعذّر تغيير حالة العرض'), 'error');
+    triggerAlert(serverMessage(error, 'تعذّر تغيير حالة العرض'), 'error');
   } finally {
     togglingId.value = null;
   }
@@ -746,12 +803,12 @@ onMounted(() => { fetchOffers(); fetchProducts(); });
 const bulk = useBulkSelection(() => pagedOffers.value);
 const bulkActions = computed(() => [
   { key: 'activate', label: tx('تفعيل', 'Activate'), icon: 'check', applies: (o) => !o.is_active,
-    each: (o) => adminCatalogService.togglePromotion(o.id), done: () => fetchOffers(), success: (n) => tx(`تم تفعيل ${n} عرض`, `${n} offers activated`) },
+    each: (o) => adminCatalogService.toggleOffer(o.id), done: () => fetchOffers(), success: (n) => tx(`تم تفعيل ${n} عرض`, `${n} offers activated`) },
   { key: 'deactivate', label: tx('إيقاف', 'Deactivate'), icon: 'ban', applies: (o) => o.is_active,
-    each: (o) => adminCatalogService.togglePromotion(o.id), done: () => fetchOffers(), success: (n) => tx(`تم إيقاف ${n} عرض`, `${n} offers deactivated`) },
+    each: (o) => adminCatalogService.toggleOffer(o.id), done: () => fetchOffers(), success: (n) => tx(`تم إيقاف ${n} عرض`, `${n} offers deactivated`) },
   { key: 'delete', label: tx('حذف', 'Delete'), icon: 'trash', tone: 'danger',
     confirm: (rows) => tx(`سيتم حذف ${rows.length} عرض. الحذف نهائي ولا يمكن التراجع عنه.`, `Delete ${rows.length} offers? This cannot be undone.`),
-    each: (o) => adminCatalogService.deletePromotion(o.id), done: () => fetchOffers(), success: (n) => tx(`تم حذف ${n} عرض`, `${n} offers deleted`) },
+    each: (o) => adminCatalogService.deleteOffer(o.id), done: () => fetchOffers(), success: (n) => tx(`تم حذف ${n} عرض`, `${n} offers deleted`) },
 ]);
 </script>
 
@@ -850,6 +907,22 @@ const bulkActions = computed(() => [
 .edit-btn { background: #eff6ff; color: #2563eb; }
 .delete-btn { background: #fef2f2; color: #dc2626; }
 .action-btn:hover { opacity: 0.8; transform: translateY(-1px); }
+
+/* The actions stay in view when the table is wider than the page. */
+.data-table th:last-child, .data-table td:last-child { position: sticky; inset-inline-end: 0; background: var(--bg-card, #fff); z-index: 1; box-shadow: 0 0 8px rgba(15, 23, 42, 0.06); }
+.data-table th:last-child { background: var(--bg-hover, #f9fafb); }
+.data-table .data-row:hover td:last-child { background: #f3f4f6; }
+.data-table .col-name { min-width: 170px; }
+.data-table .state-row td:last-child { position: static; box-shadow: none; }
+@media (max-width: 1440px) { .data-table th, .data-table td { padding-inline: 0.4rem; } }
+/* Narrow screens: tighter cells, so the whole table fits beside the menu. */
+@media (max-width: 1200px) {
+  .data-table th, .data-table td { padding-inline: 0.2rem; font-size: 0.72rem; }
+  .data-table .col-name { min-width: 130px; }
+  .data-table .actions-group { gap: 0.2rem; }
+  .data-table .action-btn { width: 26px; height: 26px; }
+  .data-table .offer-thumb { width: 30px; height: 30px; }
+}
 
 /* Delete Modal */
 .delete-modal { max-width: 460px; padding: 28px; text-align: center; }
@@ -1014,4 +1087,13 @@ const bulkActions = computed(() => [
   .page-header { flex-direction: column; align-items: stretch; gap: 1rem; }
   .pager { flex-direction: column; }
 }
+
+/* Rule boxes */
+.type-grid.three { grid-template-columns: repeat(3, 1fr); }
+.form-grid.three { grid-template-columns: repeat(3, 1fr); }
+.rule-box { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; }
+.rule-box .form-grid .form-label { font-size: 0.78rem; margin-bottom: 0.45rem; }
+.rule-link { display: inline-block; margin-top: 0.6rem; font-size: 0.78rem; font-weight: 700; color: #660033; }
+.offer-form .form-label { text-align: start; }
+@media (max-width: 768px) { .type-grid.three, .form-grid.three { grid-template-columns: 1fr; } }
 </style>

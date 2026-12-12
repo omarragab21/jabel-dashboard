@@ -69,10 +69,8 @@
             </div>
           </div>
           <div class="stat-value">
-            <bdi :dir="locale === 'ar' ? 'rtl' : 'ltr'" class="amount-with-currency">
-              <bdi dir="ltr" class="stat-number">{{ card.currency ? formatAmount(card.value) : formatNumber(card.value) }}</bdi>
-              <RiyalIcon v-if="card.currency" />
-            </bdi>
+            <RiyalAmount v-if="card.currency" class="stat-number" :value="card.value" />
+            <bdi v-else dir="ltr" class="stat-number">{{ formatNumber(card.value) }}</bdi>
           </div>
           <div class="stat-label">{{ t(`admin.dashboard.${card.labelKey}`) }}</div>
         </div>
@@ -159,7 +157,7 @@
                   <td><span class="rank-num">{{ prod.rank }}</span></td>
                   <td class="td-product-name" :title="prod.name">{{ prod.name }}</td>
                   <td class="td-num">{{ formatNumber(prod.sold) }}</td>
-                  <td class="td-muted"><bdi :dir="locale === 'ar' ? 'rtl' : 'ltr'" class="amount-with-currency"><bdi dir="ltr">{{ formatAmount(prod.revenue) }}</bdi><RiyalIcon /></bdi></td>
+                  <td class="td-muted"><RiyalAmount :value="prod.revenue" /></td>
                 </tr>
                 <tr v-if="!overview.topProducts.length">
                   <td colspan="4" class="td-empty">{{ t('admin.dashboard.no_sales') }}</td>
@@ -197,7 +195,7 @@
                 <tr v-for="order in overview.recentOrders" :key="order.id">
                   <td><router-link class="order-link" :to="{ path: '/admin/orders', query: { search: order.number } }"><bdi dir="ltr">{{ order.number }}</bdi></router-link></td>
                   <td>{{ order.customer }}</td>
-                  <td><bdi :dir="locale === 'ar' ? 'rtl' : 'ltr'" class="amount-with-currency"><bdi dir="ltr">{{ formatAmount(order.total) }}</bdi><RiyalIcon /></bdi></td>
+                  <td><RiyalAmount :value="order.total" /></td>
                   <td><span class="status-badge" :class="'status-' + order.status">{{ orderStatusLabel(order.status) }}</span></td>
                 </tr>
                 <tr v-if="!overview.recentOrders.length">
@@ -272,7 +270,7 @@
               </div>
               <div class="return-side">
                 <span class="return-status" :class="'rs-' + ret.status">{{ returnStatusLabel(ret.status) }}</span>
-                <bdi :dir="locale === 'ar' ? 'rtl' : 'ltr'" class="amount-with-currency return-amt"><bdi dir="ltr">{{ formatAmount(ret.amount) }}</bdi><RiyalIcon /></bdi>
+                <RiyalAmount class="return-amt" :value="ret.amount" />
               </div>
             </router-link>
             <div v-if="!overview.recentReturns.length" class="empty-section">{{ t('admin.dashboard.no_returns') }}</div>
@@ -290,10 +288,12 @@ import { ref, computed, onMounted, onUnmounted, onActivated, nextTick, watch } f
 import { Chart, registerables } from 'chart.js';
 import { useI18n } from 'vue-i18n';
 import api from '../config/axios';
-import RiyalIcon from '../components/RiyalIcon.vue';
+import RiyalAmount from '../components/RiyalAmount.vue';
+import { formatMoneyText } from '../utils/money';
 import { useTheme } from '../composables/useTheme';
 import { freshness } from '../utils/dataFreshness';
-import { toOverview, toChartSeries, CHART_RANGES } from '../domain/dashboard/overview';
+import { toOverview, toChartSeries, CHART_RANGES, countCustomers } from '../domain/dashboard/overview';
+import adminManagementService from '../application/adminManagementService';
 
 Chart.register(...registerables);
 
@@ -340,7 +340,6 @@ const formattedDate = computed(() => new Intl.DateTimeFormat(locale.value === 'a
 }).format(new Date()));
 
 const formatNumber = (value) => (Number(value) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-const formatAmount = (value) => (Number(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 const ORDER_STATUS_KEYS = {
   pending: 'pending', paid_confirmed: 'confirmed', processing: 'processing', shipped: 'shipped',
@@ -364,6 +363,16 @@ const cacheOwner = () => {
     return token ? `${token}:${locale.value}` : null;
   } catch {
     return null;
+  }
+};
+
+// After logout (or an expired session) the page may still be mounted for a moment: it must not ask for data.
+const hasSession = () => {
+  try {
+    const token = String(localStorage.getItem('token') || '').trim();
+    return Boolean(token) && token !== 'undefined' && token !== 'null';
+  } catch {
+    return false;
   }
 };
 
@@ -423,11 +432,25 @@ const fetchFreshDashboard = () => {
 
 let renderedSnapshot = null;
 
+// The overview answered 0 customers (QA 2026-12-12: 0 shown, 28 on the customers page): count them the way the
+// customers page does, once per snapshot, so the two screens agree.
+const fillCustomerCount = async (data) => {
+  if (overview.value.metrics.totalCustomers > 0 || !hasSession()) return;
+  try {
+    if (!Number.isInteger(data.customersCount)) data.customersCount = countCustomers(await adminManagementService.listUsers());
+    if (isDisposed || !data.customersCount) return;
+    overview.value = { ...overview.value, metrics: { ...overview.value.metrics, totalCustomers: data.customersCount } };
+  } catch {
+    // The card keeps the overview's number.
+  }
+};
+
 const applySnapshot = async (data) => {
   overview.value = toOverview(data.overview);
   series.value = { daily: toChartSeries(data.daily), monthly: toChartSeries(data.monthly) };
   if (isDisposed) return;
   loading.value = false;
+  fillCustomerCount(data);
   // Charts are rebuilt only when their numbers changed, so a background refresh
   // returning the same data does not make them flash.
   const snapshot = JSON.stringify([overview.value.distribution, series.value]);
@@ -444,6 +467,7 @@ const describeLoadError = (err) => {
 };
 
 const fetchAll = async ({ force = false } = {}) => {
+  if (!hasSession()) return;
   error.value = null;
   const cached = readDashboardCache();
   if (cached) {
@@ -518,7 +542,7 @@ function drawLineChart() {
         legend: { display: false },
         tooltip: {
           rtl: locale.value === 'ar',
-          callbacks: { label: (ctx) => ` ${formatAmount(ctx.parsed.y)} ${t('admin.dashboard.sar')}` },
+          callbacks: { label: (ctx) => ` ${formatMoneyText(ctx.parsed.y, t('admin.dashboard.sar'))}` },
         },
       },
       scales: {
@@ -895,7 +919,7 @@ watch(isDark, () => {
   background: #f3f4f6;
   color: #4b5563;
 }
-.amount-with-currency { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.amount-with-currency { white-space: nowrap; }
 
 .status-badge {
   display: inline-block;
