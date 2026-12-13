@@ -58,6 +58,8 @@ export const ROUTE_PERMISSIONS = [
   ['/admin/settings/newsbar', ['new_paper_lines.view']],
   ['/admin/settings/site-images', ['site_images.view']],
   ['/admin/settings', ['settings.view']],
+  // The mobile app settings are site settings too (the same /v1/dashboard/settings endpoints).
+  ['/admin/mobile-settings', ['settings.view']],
 ];
 
 // Pages with no rule above (for example /admin/payments and /admin/admins) are for the super admin only.

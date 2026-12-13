@@ -101,6 +101,14 @@ const routes = [
         component: () => import('../views/SettingsView.vue'),
         meta: { settingsSection: section },
       })),
+      // Mobile app settings: each page saves only its own mobile_ keys (domain/mobileSettings.js).
+      { path: 'mobile-settings', redirect: '/admin/mobile-settings/splash' },
+      ...['splash', 'loading', 'currency'].map((section) => ({
+        path: `mobile-settings/${section}`,
+        name: `MobileSettings-${section}`,
+        component: () => import('../views/MobileSettingsView.vue'),
+        meta: { mobileSection: section },
+      })),
       // News bar lines (/v1/dashboard/new-paper-lines) and the uploaded site images (/v1/dashboard/site-images).
       ...editorRoutes('settings/newsbar', 'Settings-newsbar', () => import('../views/NewsLinesView.vue')),
       ...editorRoutes('settings/site-images', 'Settings-site-images', () => import('../views/SiteImagesView.vue')),

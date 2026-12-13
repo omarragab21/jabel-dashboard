@@ -27,7 +27,7 @@ const sanitizeSocialValue = (key, raw) => {
   return normalizeSocialLink(key, raw).value || null;
 };
 
-const assetUrlFrom = (payload) => {
+export const assetUrlFrom = (payload) => {
   const candidates = [payload, payload?.data, payload?.data?.data, payload?.data?.image, payload?.image];
   for (const candidate of candidates) {
     if (!candidate) continue;

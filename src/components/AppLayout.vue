@@ -417,6 +417,10 @@ const menuLabelKeys = {
   'التقارير المالية': 'admin.nav.accounts',
   'التكاملات': 'admin.nav.integrations',
   'إعداد الموقع': 'admin.nav.settings',
+  'إعدادات الموبايل': 'admin.nav.mobile_settings',
+  'شاشة البداية': 'admin.nav.mobile_splash',
+  'شاشة التحميل': 'admin.nav.mobile_loading',
+  'العملة': 'admin.nav.mobile_currency',
   'بيانات الموقع': 'admin.nav.settings_general',
   'الصفحة الرئيسية': 'admin.nav.settings_homepage',
   'تفاصيل المنتج': 'admin.nav.settings_producttabs',
@@ -728,6 +732,16 @@ const allMenuItems = [
     route: '/admin/integrations',
     label: 'التكاملات',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>`,
+  },
+  // Mobile app settings: the same kind of group as the website settings below, with an icon on every page.
+  {
+    label: 'إعدادات الموبايل',
+    children: [
+      { route: '/admin/mobile-settings/splash', label: 'شاشة البداية', icon: `<svg width="14" height="14" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 8.5l1.1 2.3 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z" fill="currentColor" stroke="none"/></svg>` },
+      { route: '/admin/mobile-settings/loading', label: 'شاشة التحميل', icon: `<svg width="14" height="14" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity=".3"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>` },
+      { route: '/admin/mobile-settings/currency', label: 'العملة', icon: `<svg width="14" height="14" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>` },
+    ],
+    icon: `<svg width="18" height="18" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`,
   },
   {
     label: 'إعداد الموقع',
