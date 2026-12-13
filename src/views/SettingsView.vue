@@ -2,12 +2,13 @@
 import { ABOUT_PAGE_GROUPS, aboutPageDefaults } from '../domain/aboutPageContent';
 import { normalizePreviewUrl, useSitePreview } from '../composables/useSitePreview';
 import { localizeMessage } from '../utils/uiMessages';
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import SafeImage from '../components/SafeImage.vue';
 import { useI18n } from 'vue-i18n';
 import api from '../config/axios';
-import settingsService from '../services/settingsService';
+import settingsService, { saveMobileEntries } from '../services/settingsService';
+import { mergeMobileRows, mobileSiteEntries } from '../domain/mobileSiteSettings';
 import { safeObjectUrl, sanitizeAssetUrl } from '../utils/adminSecurity';
 import { useAdminText } from '../composables/useAdminText';
 import ImageCropModal from '../components/ImageCropModal.vue';
@@ -34,20 +35,33 @@ const dialog = useDialog();
 
 // Each settings page (sidebar > Settings) edits one group of settings; the route says which one.
 const section = computed(() => route.meta.settingsSection || 'general');
+// The same pages under Mobile settings save the app's own copy (mobile_ keys).
+const mobile = computed(() => Boolean(route.meta.mobile));
+// Edited once for the website and the app (General settings in the sidebar).
+const shared = computed(() => ['general', 'commerce', 'contact', 'location', 'about'].includes(section.value));
+const mobileTitles = computed(() => ({
+    homepage: [tx('الصفحة الرئيسية', 'Homepage'), tx('قوائم المنتجات وعناوين الأقسام في الشاشة الرئيسية. قبل أول حفظ يعرض التطبيق صفًا لكل فئة', 'Product lists and section titles of the home screen. Until first saved, the app shows one row per category')],
+    producttabs: [tx('تفاصيل المنتج', 'Product details'), tx('تبويبات شاشة المنتج في التطبيق: أسماؤها وترتيبها', 'The tabs of the app product screen: names and order')],
+    branding: [tx('الهوية البصرية', 'Visual identity'), tx('لون التطبيق الأساسي، وشعاره في «عن التطبيق»', 'The app primary colour, and its logo in «About the app»')],
+}));
 const sectionMeta = computed(() => ({
-    general: { title: tx('بيانات الموقع', 'Site info'), subtitle: tx('اسم الموقع ووصفه', 'Site name and description') },
+    general: { title: tx('بيانات المتجر', 'Store info'), subtitle: tx('اسم المتجر ووصفه في الموقع والتطبيق', 'Store name and description, on the website and in the app') },
     homepage: { title: tx('الصفحة الرئيسية', 'Homepage'), subtitle: tx('الأقسام المميزة وعناوين أقسام الصفحة الرئيسية', 'Featured categories and homepage section titles') },
     producttabs: { title: tx('تفاصيل المنتج', 'Product details'), subtitle: tx('تبويبات صفحة المنتج بالموقع: أسماؤها وترتيبها وبياناتها', 'Website product page tabs: their names, order and data') },
-    commerce: { title: tx('الأسعار والشحن', 'Pricing & shipping'), subtitle: tx('حد الشحن المجاني وتكلفة الشحن ونسبة الضريبة', 'Free shipping threshold, shipping cost and tax rate') },
-    contact: { title: tx('التواصل والبريد', 'Contact & email'), subtitle: tx('البريد الرئيسي وبريد الدعم ومواقع التواصل', 'Main and support email, and social links') },
-    location: { title: tx('العنوان وساعات العمل', 'Address & working hours'), subtitle: tx('عنوان المتجر ومواعيد العمل', 'Store address and opening hours') },
+    commerce: { title: tx('الأسعار والشحن', 'Pricing & shipping'), subtitle: tx('حد الشحن المجاني وتكلفة الشحن ونسبة الضريبة، للموقع والتطبيق', 'Free shipping threshold, shipping cost and tax rate, for the website and the app') },
+    contact: { title: tx('التواصل والبريد', 'Contact & email'), subtitle: tx('البريد الرئيسي وبريد الدعم ومواقع التواصل، للموقع والتطبيق', 'Main and support email, and social links, for the website and the app') },
+    location: { title: tx('العنوان وساعات العمل', 'Address & working hours'), subtitle: tx('عنوان المتجر ومواعيد العمل، للموقع والتطبيق', 'Store address and opening hours, for the website and the app') },
     newsbar: { title: tx('شريط الأخبار', 'News bar'), subtitle: tx('الأخبار التي تظهر في الشريط الأزرق تحت قائمة الموقع، بالعربي والإنجليزي', 'The news shown in the blue bar under the website menu, in Arabic and English') },
     branding: { title: tx('الهوية البصرية', 'Visual identity'), subtitle: tx('الشعارات وأيقونة المتصفح وصورة مشاركة الرابط والألوان الأساسية', 'Logos, browser icon, link-share image and brand colours') },
     seo: { title: tx('تهيئة محركات البحث', 'Search engine optimization'), subtitle: tx('عنوان الموقع ووصفه وكلماته المفتاحية كما تظهر في جوجل ومحركات البحث', 'The site title, description and keywords as Google and other search engines show them') },
-    about: { title: tx('من نحن', 'About us'), subtitle: tx('محتوى صفحة «من نحن» في الموقع', 'Content of the website About page') },
+    about: { title: tx('من نحن', 'About us'), subtitle: tx('محتوى صفحة «من نحن» في الموقع وشاشة «عن التطبيق»', 'Content of the website About page and the app About screen') },
     status: { title: tx('حالة الموقع', 'Website status'), subtitle: tx('يعمل الموقع أو هو قيد الإنشاء أو قيد التحديث: ما تختاره يظهر للزوار بدلاً من الموقع', 'Live, under construction or updating: what you pick is shown to visitors instead of the site') },
     preview: { title: tx('معاينة الموقع', 'Site preview'), subtitle: tx('رابط الموقع الحقيقي الذي يفتحه زر «معاينة الموقع» أعلى لوحة التحكم', 'The live website link opened by the «Preview site» button at the top of the dashboard') },
 }[section.value]));
+const pageMeta = computed(() => {
+    const own = mobile.value ? mobileTitles.value[section.value] : null;
+    return own ? { title: own[0], subtitle: own[1] } : sectionMeta.value;
+});
 // True from the first paint: every Site setup page shows a shimmer until the API answers.
 const loading = ref(true);
 const isSaving = ref(false);
@@ -218,9 +232,10 @@ const fetchSettings = async () => {
     loading.value = true;
     try {
         const response = await settingsService.getAdminSettings();
-        const data = Array.isArray(response)
+        const rows = Array.isArray(response)
             ? response
             : (Array.isArray(response?.data) ? response.data : []);
+        const data = mobile.value ? mergeMobileRows(rows) : rows;
         const isIrisAsset = (val) => {
             if (!val) return false;
             const str = String(val).toLowerCase();
@@ -304,6 +319,8 @@ onMounted(() => {
     fetchSettings();
     fetchAllCategories();
 });
+// The website and mobile pages share this component: reload when switching between them.
+watch(mobile, () => fetchSettings());
 
 // Actions
 // Every settings image goes through the crop modal before it is staged.
@@ -558,9 +575,12 @@ const saveSettings = async (successMessage = t('admin.settings.success')) => {
         // The older single site_name stays in step with the new per-language names.
         const siteName = settings.value.site_name_en || settings.value.site_name_ar || settings.value.site_name;
         // primary_color / secondary_color are ordinary site settings, saved with everything else.
-        await settingsService.bulkUpdate({ ...settings.value, site_name: siteName });
-
-        setPreviewUrl(settings.value.site_preview_url);
+        if (mobile.value) {
+            await saveMobileEntries(mobileSiteEntries(section.value, settings.value));
+        } else {
+            await settingsService.bulkUpdate({ ...settings.value, site_name: siteName });
+            setPreviewUrl(settings.value.site_preview_url);
+        }
         savedSiteStatus.value = siteStatus.value;
         triggerAlert(successMessage);
         // Refresh to get full URLs
@@ -597,9 +617,9 @@ const triggerAlert = (message, type = 'success') => {
     <div class="breadcrumb mb-4">
        <span>{{ t('admin.profile.dashboard') }}</span>
        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-       <span>{{ t('admin.settings.title') }}</span>
+       <span>{{ mobile ? tx('إعدادات الموبايل', 'Mobile settings') : shared ? tx('الإعدادات العامة', 'General settings') : t('admin.settings.title') }}</span>
        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-       <span class="active">{{ sectionMeta.title }}</span>
+       <span class="active">{{ pageMeta.title }}</span>
     </div>
 
     <!-- Header -->
@@ -610,8 +630,8 @@ const triggerAlert = (message, type = 'success') => {
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 </div>
                 <div>
-                    <h1>{{ sectionMeta.title }}</h1>
-                    <p>{{ sectionMeta.subtitle }}</p>
+                    <h1>{{ pageMeta.title }}</h1>
+                    <p>{{ pageMeta.subtitle }}</p>
                 </div>
             </div>
         </div>
@@ -627,21 +647,26 @@ const triggerAlert = (message, type = 'success') => {
     <div class="settings-content shadow-sm" :class="{ 'is-loading': loading }" :aria-busy="loading">
         <SettingsSkeleton v-if="loading" :rows="section === 'about' || section === 'homepage' ? 10 : 6" data-testid="settings-skeleton" />
         <!-- Site settings: name + description -->
+        <div v-if="mobile" class="info-alert mobile-note" data-testid="mobile-scope-note">
+            {{ ['homepage', 'newsbar'].includes(section)
+                ? tx('المعروض هنا يبدأ من إعدادات الموقع، ولا يظهر في التطبيق إلا بعد الحفظ.', 'This starts from the website settings and reaches the app only once saved.')
+                : tx('قبل أول حفظ يأخذ التطبيق قيم الموقع. بعد الحفظ تبقى له قيمه حتى لو تغيّر الموقع.', 'Until first saved the app uses the website values. After saving it keeps its own, even if the website changes.') }}
+        </div>
         <div v-if="section === 'general'" class="tab-pane fade-in">
             <div class="form-grid">
                 <BilingualField class="form-group" required="ar" :ar="settings.site_name_ar" :en="settings.site_name_en" testid="site-name">
-                    <template #label><label>{{ tx('اسم الموقع', 'Site name') }} <span class="req">*</span></label></template>
+                    <template #label><label>{{ tx('اسم المتجر', 'Store name') }} <span class="req">*</span></label></template>
                     <template #default="{ lang }">
-                        <input v-show="lang === 'ar'" type="text" v-model="settings.site_name_ar" dir="rtl" placeholder="اسم الموقع بالعربي" data-testid="site-name-ar" />
-                        <input v-show="lang === 'en'" type="text" v-model="settings.site_name_en" dir="ltr" placeholder="Site name in English" class="ltr-input" data-testid="site-name-en" />
+                        <input v-show="lang === 'ar'" type="text" v-model="settings.site_name_ar" dir="rtl" placeholder="اسم المتجر بالعربي" data-testid="site-name-ar" />
+                        <input v-show="lang === 'en'" type="text" v-model="settings.site_name_en" dir="ltr" placeholder="Store name in English" class="ltr-input" data-testid="site-name-en" />
                         <small class="field-hint">{{ lang === 'ar' ? tx('يظهر في تبويب المتصفح عندما يكون الموقع بالعربي.', 'Shown in the browser tab when the site is in Arabic.') : tx('يظهر في تبويب المتصفح عندما يكون الموقع بالإنجليزي.', 'Shown in the browser tab when the site is in English.') }}</small>
                     </template>
                 </BilingualField>
                 <BilingualField class="form-group" :ar="settings.site_description_ar" :en="settings.site_description_en" testid="site-description">
-                    <template #label><label>{{ tx('وصف الموقع', 'Site description') }}</label></template>
+                    <template #label><label>{{ tx('وصف المتجر', 'Store description') }}</label></template>
                     <template #default="{ lang }">
-                        <textarea v-show="lang === 'ar'" v-model="settings.site_description_ar" rows="3" maxlength="300" dir="rtl" placeholder="نبذة قصيرة تظهر أسفل الشعار في فوتر الموقع" data-testid="site-description-ar"></textarea>
-                        <textarea v-show="lang === 'en'" v-model="settings.site_description_en" rows="3" maxlength="300" dir="ltr" placeholder="A short note shown under the logo in the website footer" class="ltr-input" data-testid="site-description-en"></textarea>
+                        <textarea v-show="lang === 'ar'" v-model="settings.site_description_ar" rows="3" maxlength="300" dir="rtl" placeholder="نبذة قصيرة تظهر في فوتر الموقع وفي «عن التطبيق»" data-testid="site-description-ar"></textarea>
+                        <textarea v-show="lang === 'en'" v-model="settings.site_description_en" rows="3" maxlength="300" dir="ltr" placeholder="A short note shown in the website footer and in About the app" class="ltr-input" data-testid="site-description-en"></textarea>
                     </template>
                 </BilingualField>
             </div>
@@ -752,7 +777,7 @@ const triggerAlert = (message, type = 'success') => {
                 </BilingualField>
 
                 <div class="form-group full-width">
-                    <small class="field-hint">{{ tx('ساعات العمل وساعات الجمعة تظهر في فوتر الموقع وصفحة «تواصل معنا». اكتب اليوم والوقت معًا مثل: السبت - الخميس: 9:00 ص - 10:00 م', 'Working hours and Friday hours show in the website footer and the Contact page. Write the day and time together, e.g. Saturday - Thursday: 9:00 AM - 10:00 PM') }}</small>
+                    <small class="field-hint">{{ tx('ساعات العمل وساعات الجمعة تظهر في فوتر الموقع وصفحة «تواصل معنا» وشاشة «عن التطبيق». اكتب اليوم والوقت معًا مثل: السبت - الخميس: 9:00 ص - 10:00 م', 'Working hours and Friday hours show in the website footer, the Contact page and the app About screen. Write the day and time together, e.g. Saturday - Thursday: 9:00 AM - 10:00 PM') }}</small>
                 </div>
                 <BilingualField class="form-group full-width" required="ar" :ar="settings.working_hours_ar" :en="settings.working_hours_en" testid="working-hours">
                     <template #label><label>{{ tx('ساعات العمل', 'Working hours') }} <span class="req">*</span></label></template>
@@ -972,7 +997,7 @@ const triggerAlert = (message, type = 'success') => {
                     </div>
                 </div>
 
-                <div class="form-group full-width">
+                <div v-if="!mobile" class="form-group full-width">
                     <label>{{ t('admin.settings.footer_logo') }} <span class="req">*</span></label>
                     <div class="logo-upload-container">
                         <div class="logo-preview-box dark">
@@ -993,7 +1018,7 @@ const triggerAlert = (message, type = 'success') => {
                         </div>
                     </div>
                 </div>
-                <div class="form-group full-width">
+                <div v-if="!mobile" class="form-group full-width">
                     <label>{{ t('admin.settings.favicon') }} <span class="req">*</span></label>
                     <div class="logo-upload-container">
                         <div class="logo-preview-box small">
@@ -1015,7 +1040,7 @@ const triggerAlert = (message, type = 'success') => {
                     </div>
                 </div>
 
-                <div class="form-group full-width" data-testid="branding-seo-image">
+                <div v-if="!mobile" class="form-group full-width" data-testid="branding-seo-image">
                     <label>{{ tx('صورة مشاركة الرابط', 'Link-share image') }}</label>
                     <div class="about-image-card">
                         <div class="about-image-preview-frame">
@@ -1043,7 +1068,7 @@ const triggerAlert = (message, type = 'success') => {
                     </div>
                     <small class="field-hint">{{ tx('يُستخدم للأزرار والعناصر الرئيسية في الموقع. الافتراضي #000000.', 'Used for buttons and main elements on the website. Default #000000.') }}</small>
                 </div>
-                <div class="form-group">
+                <div v-if="!mobile" class="form-group">
                     <label>{{ tx('اللون الفرعي', 'Secondary colour') }}</label>
                     <div class="color-field">
                         <input type="color" :value="colorPickerValue('secondary_color', BRAND_DEFAULTS.secondary_color)" @input="settings.secondary_color = $event.target.value" data-testid="secondary-color-picker" />
@@ -1220,6 +1245,7 @@ const triggerAlert = (message, type = 'success') => {
 </template>
 
 <style scoped>
+.mobile-note { margin-bottom: 20px; }
 .settings-page { font-family: 'IBM Plex Sans Arabic', sans-serif; direction: inherit; }
 
 /* Breadcrumbs */

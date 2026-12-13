@@ -109,6 +109,18 @@ const routes = [
         component: () => import('../views/MobileSettingsView.vue'),
         meta: { mobileSection: section },
       })),
+      // The pages the app shows differently from the website: same forms, saved as the app's own keys.
+      ...['homepage', 'producttabs', 'branding'].map((section) => ({
+        path: `mobile-settings/${section}`,
+        name: `MobileSettings-${section}`,
+        component: () => import('../views/SettingsView.vue'),
+        meta: { settingsSection: section, mobile: true },
+      })),
+      // Shared by the website and the app (General settings): old mobile addresses land on the one editor.
+      ...['general', 'commerce', 'contact', 'location', 'about', 'privacy', 'terms', 'returns', 'faq', 'newsbar'].map((section) => ({
+        path: `mobile-settings/${section}`,
+        redirect: `/admin/settings/${section}`,
+      })),
       // News bar lines (/v1/dashboard/new-paper-lines) and the uploaded site images (/v1/dashboard/site-images).
       ...editorRoutes('settings/newsbar', 'Settings-newsbar', () => import('../views/NewsLinesView.vue')),
       ...editorRoutes('settings/site-images', 'Settings-site-images', () => import('../views/SiteImagesView.vue')),

@@ -103,6 +103,25 @@ export const buildSettingsPayload = (settings = {}) => {
 
 const clean = (params = {}) => Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ''));
 
+/** Uploads every newly picked picture of a mobile page, then saves the given entries as they are. */
+export const saveMobileEntries = async (entries) => {
+  const ready = [];
+  for (const entry of entries) {
+    if (typeof File !== 'undefined' && entry.value instanceof File) {
+      const formData = new FormData();
+      formData.append('title', `settings_${entry.key}`);
+      formData.append('image_file', entry.value);
+      const upload = await api.post('/v1/dashboard/site-images', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
+      const url = assetUrlFrom(upload.data);
+      if (!url) throw new Error(`Picture upload returned no URL for ${entry.key}`);
+      ready.push({ ...entry, value: url });
+    } else {
+      ready.push(entry);
+    }
+  }
+  await api.post('/v1/dashboard/settings/bulk', { settings: ready });
+};
+
 export const settingsService = {
   async getAdminSettings() {
     const response = await api.get('/v1/dashboard/settings');

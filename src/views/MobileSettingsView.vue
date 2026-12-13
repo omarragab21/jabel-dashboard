@@ -14,7 +14,7 @@ import MobileLoaderPreview from '../components/MobileLoaderPreview.vue';
 import splashLogo from '../assets/mobile-splash-logo.svg';
 import {
   CURRENCY_POSITIONS, HEX_COLOR, LOADER_STYLES, LOGO_TYPES, MOBILE_FIELDS, defaultOf, effectiveValue, fieldOf,
-  formFromSettings, formatPrice, logoFileProblem, rgba, sectionPayload, sectionProblem,
+  filledForm, formFromSettings, formatPrice, logoFileProblem, rgba, sectionPayload, sectionProblem,
 } from '../domain/mobileSettings';
 
 const route = useRoute();
@@ -39,7 +39,7 @@ const sectionMeta = computed(() => ({
 const loading = ref(true);
 const loadFailed = ref(false);
 const isSaving = ref(false);
-const form = ref(formFromSettings([]));
+const form = ref(filledForm({}));
 // What the server holds, to tell whether the page has unsaved changes.
 const saved = ref(formFromSettings([]));
 const previewLang = ref('ar');
@@ -49,8 +49,8 @@ const fetchSettings = async () => {
   loadFailed.value = false;
   try {
     const list = await settingsService.getAdminSettings();
-    form.value = formFromSettings(list);
-    saved.value = { ...form.value };
+    saved.value = formFromSettings(list);
+    form.value = filledForm(saved.value);
   } catch (error) {
     loadFailed.value = true;
     console.error('Mobile settings load failed:', error);
@@ -61,11 +61,14 @@ const fetchSettings = async () => {
 onMounted(fetchSettings);
 
 const sectionKeys = computed(() => (MOBILE_FIELDS[section.value] || []).map((field) => field.key));
-const dirty = computed(() => (section.value === 'splash' && logoFile.value !== null) || sectionKeys.value.some((key) => String(form.value[key] ?? '') !== String(saved.value[key] ?? '')));
+const dirty = computed(() => !loading.value && !loadFailed.value && (
+  (section.value === 'splash' && logoFile.value !== null)
+  || sectionKeys.value.some((key) => String(form.value[key] ?? '') !== String(saved.value[key] ?? ''))
+));
 
 const value = (key) => effectiveValue(form.value, key);
 const pickerValue = (key) => (HEX_COLOR.test(form.value[key] || '') ? form.value[key] : defaultOf(key));
-const isDefault = (key) => !form.value[key];
+const isDefault = (key) => !form.value[key] || form.value[key] === defaultOf(key);
 
 // The splash picture chosen on this computer and not uploaded yet (it is uploaded when the page is saved).
 const logoFile = ref(null);
@@ -99,7 +102,7 @@ const uploadLogo = async (file) => {
   const data = new FormData();
   data.append('title', 'mobile_splash_logo');
   data.append('image_file', file);
-  const response = await api.post('/v1/dashboard/site-images', data, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const response = await api.post('/v1/dashboard/site-images', data, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
   const url = assetUrlFrom(response.data);
   if (!/^https?:\/\//i.test(url)) throw new Error(`The picture upload returned no web address (${url || 'nothing'})`);
   return url;
@@ -136,7 +139,7 @@ const saveSection = async () => {
 };
 
 const resetSection = () => {
-  sectionKeys.value.forEach((key) => { form.value[key] = ''; });
+  sectionKeys.value.forEach((key) => { form.value[key] = defaultOf(key); });
   if (section.value === 'splash') setLogoFile(null);
 };
 
@@ -257,7 +260,7 @@ const triggerAlert = (message, type = 'success') => {
               <small class="field-hint">
                 <template v-if="logoChanged">{{ tx('ستُرفع الصورة عند الضغط على «حفظ».', 'The picture is uploaded when you press «Save».') }}</template>
                 <template v-else-if="!logoShown">{{ tx('الآن تظهر أيقونة التطبيق الأصلية.', 'The app\'s own icon shows now.') }}</template>
-                {{ tx('PNG أو JPG أو WebP أو SVG، حتى 2 ميجابايت. يُفضّل صورة مربعة بخلفية شفافة.', 'PNG, JPG, WebP or SVG, up to 2 MB. A square picture with a transparent background works best.') }}
+                {{ tx('PNG أو JPG أو WebP، حتى 2 ميجابايت. يُفضّل صورة مربعة بخلفية شفافة.', 'PNG, JPG or WebP, up to 2 MB. A square picture with a transparent background works best.') }}
               </small>
               <div v-if="logoShown" class="form-group logo-scale">
                 <label>{{ tx('حجم الأيقونة داخل المربع', 'Icon size inside the box') }}: <b class="ltr-num">{{ value('mobile_splash_logo_scale') }}%</b></label>
@@ -479,7 +482,7 @@ const triggerAlert = (message, type = 'success') => {
 .tab-pane > .pane-heading:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-grid.three { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .form-group.full-width { grid-column: 1 / -1; }
 .form-group label { display: block; font-weight: 700; font-size: 0.9rem; color: #374151; margin-bottom: 10px; }
 .form-group input[type=text] { width: 100%; padding: 13px 16px; border: 1px solid #f3f4f6; border-radius: 12px; outline: none; transition: 0.3s; font-family: inherit; font-size: 0.95rem; background: #fafafa; color: #1f2937; }

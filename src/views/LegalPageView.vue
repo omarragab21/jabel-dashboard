@@ -177,7 +177,7 @@ const save = async () => {
 <template>
   <div class="legal-page p-6">
     <div class="breadcrumb mb-4">
-      <span>{{ tx('إعداد الموقع', 'Site setup') }}</span>
+      <span>{{ tx('الإعدادات العامة', 'General settings') }}</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
       <span class="active">{{ titles.title }}</span>
     </div>

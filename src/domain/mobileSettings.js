@@ -73,12 +73,13 @@ const text = (value) => (value === undefined || value === null ? '' : String(val
 const WEB_ADDRESS = /^https?:\/\/\S+$/i;
 
 /** The picture kinds the splash logo accepts, and the largest file. */
-export const LOGO_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']);
+// No SVG: the site-images endpoint refuses it (422 "must be an image").
+export const LOGO_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp']);
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 /** Why a chosen file cannot be the splash logo, as [arabic, english], or null. */
 export const logoFileProblem = (file) => {
   if (!file) return null;
-  if (!LOGO_TYPES.includes(file.type)) return ['اختر صورة PNG أو JPG أو WebP أو SVG', 'Choose a PNG, JPG, WebP or SVG picture'];
+  if (!LOGO_TYPES.includes(file.type)) return ['اختر صورة PNG أو JPG أو WebP', 'Choose a PNG, JPG or WebP picture'];
   if (file.size > LOGO_MAX_BYTES) return ['حجم الصورة أكبر من 2 ميجابايت', 'The picture is larger than 2 MB'];
   return null;
 };
@@ -107,6 +108,11 @@ export const formFromSettings = (list = []) => {
   }
   return form;
 };
+
+/** The form as the pages show it: a key nobody set is filled with what the app shows today. */
+export const filledForm = (form) => Object.fromEntries(
+  ALL_MOBILE_FIELDS.map((field) => [field.key, form?.[field.key] || field.default]),
+);
 
 /** What the app will actually use for a key: the saved value, else its built-in default. */
 export const effectiveValue = (form, key) => {
