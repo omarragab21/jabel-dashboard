@@ -23,23 +23,27 @@
         {{ tx('قيد التطوير', 'Under development') }}
       </div>
 
+      <!-- QA V4 2026-12-18 (item 19): say what works today (the store takes cash on delivery only) and what is still coming. -->
       <div class="features-preview">
-        <div class="feature-item">
+        <div class="feature-item is-live" data-testid="payment-cod">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          {{ tx('بطاقات الائتمان (Visa / MasterCard)', 'Credit cards (Visa / MasterCard)') }}
+          <span class="feature-name">{{ tx('الدفع عند الاستلام', 'Cash on delivery') }}</span>
+          <span class="feature-tag live">{{ tx('مفعّل الآن', 'Live now') }}</span>
         </div>
-        <div class="feature-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          {{ tx('الدفع عند الاستلام (Cash on Delivery)', 'Cash on delivery') }}
+        <div class="feature-item" data-testid="payment-cards">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span class="feature-name">{{ tx('بطاقات الائتمان (Visa / MasterCard)', 'Credit cards (Visa / MasterCard)') }}</span>
+          <span class="feature-tag">{{ tx('قريباً', 'Coming soon') }}</span>
         </div>
-        <div class="feature-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-          {{ tx('محافظ إلكترونية محليه', 'Local digital wallets') }}
+        <div class="feature-item" data-testid="payment-wallets">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span class="feature-name">{{ tx('المحافظ الإلكترونية المحلية', 'Local digital wallets') }}</span>
+          <span class="feature-tag">{{ tx('قريباً', 'Coming soon') }}</span>
         </div>
       </div>
 
       <div class="footer-note">
-        {{ tx('ستكون الخدمة متاحة قريباً جداً...', 'This service will be available very soon...') }}
+        {{ tx('سيتم تفعيل الدفع الإلكتروني بعد ربط بوابة الدفع.', 'Online payment is switched on once a payment gateway is connected.') }}
       </div>
     </div>
   </div>
@@ -202,8 +206,14 @@ const { tx } = useAdminText();
 }
 
 .feature-item svg {
-  color: #10b981;
+  flex: none;
+  color: #9ca3af;
 }
+
+.feature-item.is-live svg { color: #10b981; }
+.feature-name { flex: 1; text-align: start; }
+.feature-tag { flex: none; padding: 0.15rem 0.6rem; border-radius: 999px; background: #f3f4f6; color: #4b5563; font-size: 0.75rem; font-weight: 700; }
+.feature-tag.live { background: #ecfdf5; color: #047857; }
 
 .footer-note {
   font-size: 1rem;

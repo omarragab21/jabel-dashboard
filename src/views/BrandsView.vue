@@ -119,8 +119,7 @@
               <td class="col-logo">
                 <div class="brand-logo-cell">
                   <div class="brand-image">
-                    <img v-if="brand.logo" :src="getImageUrl(brand.logo)" :alt="label(brand)" />
-                    <span v-else class="no-logo">—</span>
+                    <SafeImage :src="brand.logo" :alt="label(brand)" />
                   </div>
                 </div>
               </td>
@@ -312,10 +311,10 @@ import { localizeMessage } from '../utils/uiMessages';
 import { apiErrorMessage } from '../utils/apiMessage';
 import { useDialog } from '../composables/useDialog';
 import { ref, computed, onMounted, watch } from 'vue';
-import api from '../config/axios';
 import { adminCatalogService } from '../application/adminCatalogService';
 import { useAdminText } from '../composables/useAdminText';
-import { safeObjectUrl } from '../utils/adminSecurity';
+import { safeObjectUrl, resolveAssetUrl } from '../utils/adminSecurity';
+import SafeImage from '../components/SafeImage.vue';
 import ImageCropModal from '../components/ImageCropModal.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
@@ -421,13 +420,9 @@ const triggerAlert = (msg, type = 'success') => {
   alertTimer = setTimeout(() => { showAlert.value = false; }, 3000);
 };
 
-// The API returns a full logo URL; a bare storage path is completed with the backend address.
-const getImageUrl = (path) => {
-  if (!path) return '';
-  if (/^(https?:|blob:|data:)/.test(path)) return path;
-  const baseUrl = String(api.defaults.baseURL || '').replace(/\/api\/?$/, '');
-  return `${baseUrl}/storage/${String(path).replace(/^\/+/, '')}`;
-};
+// QA V4 2026-12-18 (item 05): logos were built as /storage/… (403 on stage), leaving 6 of 12 boxes empty. The shared
+// resolver uses /public/storage/… like the rest of the dashboard and the store; SafeImage shows an icon if one still fails.
+const getImageUrl = (path) => resolveAssetUrl(path || '');
 
 // Fetch
 const fetchBrands = async () => {
@@ -657,9 +652,9 @@ const confirmDelete = async (brand) => {
   transform: translateY(-2px);
   box-shadow: 0 14px 28px rgba(17, 24, 39, 0.1);
 }
-.stat-info { flex: 1; text-align: right; }
+.stat-info { flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: start; }
 .stat-label { font-size: 0.75rem; font-weight: 700; color: #4b5563; }
-.stat-value { font-size: 1.5rem; font-weight: 800; color: #1f2937; margin-top: 2px; }
+.stat-value { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.2; color: #1f2937; }
 .stat-icon-wrapper { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .total-icon { background: #f0fdf4; color: #16a34a; }
 .active-icon { background: #f3f4f6; color: #660033; }
@@ -689,6 +684,8 @@ const confirmDelete = async (brand) => {
 .col-logo { width: 100px; text-align: center; }
 .brand-image { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: #f8fafc; border: 1px solid #f1f5f9; margin: 0 auto; }
 .brand-image img { width: 100%; height: 100%; object-fit: contain; }
+.brand-image :deep(.safe-image-fallback) { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #9ca3af; }
+.brand-image :deep(.safe-image-fallback svg) { width: 20px; height: 20px; }
 
 .col-status, .col-order { text-align: center; }
 .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; }

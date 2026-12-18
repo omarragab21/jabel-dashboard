@@ -161,6 +161,10 @@
             <span class="status-badge" :class="viewOrder?.status">{{ trackingStatusText(viewOrder?.status) }}</span>
           </div>
           <div class="left-col">
+            <button class="btn-outline" type="button" data-testid="print-invoice" @click="printInvoice">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              {{ tx('طباعة الفاتورة', 'Print invoice') }}
+            </button>
             <button v-if="allowedStatuses.length" class="btn-outline" data-testid="update-status" @click="openStatusModal">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.59-9.21l5.67-2.36"/></svg>
               {{ tx('تحديث الحالة', 'Update status') }}
@@ -461,6 +465,11 @@ import { apiErrorMessage } from '../utils/apiMessage';
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
+import { useSettings } from '../composables/useSettings';
+import { useCurrencyLabel } from '../composables/useCurrencyLabel';
+import { useDialog } from '../composables/useDialog';
+import { resolveAssetUrl } from '../utils/adminSecurity';
+import { printOrderInvoice } from '../utils/orderInvoice';
 import adminOrderService from '../application/adminOrderService';
 import {
   ORDER_STATUSES,
@@ -612,6 +621,27 @@ const openViewModal = async (order) => {
   } catch {
     // The products still show, without their chosen options.
   }
+};
+
+const { getSetting, fetchSettings } = useSettings();
+const { cur } = useCurrencyLabel();
+const dialog = useDialog();
+// Settings (store name, logo) load up front: the print window has to open straight from the click, or pop-up blockers stop it.
+fetchSettings().catch(() => {});
+const printInvoice = () => {
+  const order = viewOrder.value;
+  if (!order) return;
+  const isEn = locale.value === 'en';
+  const opened = printOrderInvoice({
+    order,
+    locale: locale.value,
+    currency: cur.value,
+    siteName: (isEn && getSetting('site_name_en')) || getSetting('site_name') || '',
+    logo: resolveAssetUrl(getSetting('logo') || ''),
+    statusText: trackingStatusText(order.status),
+    paymentText: paymentMethodText(order.paymentMethod),
+  });
+  if (!opened) dialog.alert(tx('المتصفح منع فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى.', 'The browser blocked the print window. Allow pop-ups for this site and try again.'), { type: 'warning', title: tx('طباعة الفاتورة', 'Print invoice') });
 };
 
 const openStatusModal = () => {

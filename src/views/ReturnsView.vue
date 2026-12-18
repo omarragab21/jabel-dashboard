@@ -169,7 +169,7 @@
     </section>
 
     <ReturnRejectModal v-model="showRejectModal" :busy="rejecting" @confirm="handleReject" />
-    <ReturnRejectModal v-model="showApproveModal" mode="approve" :busy="rejecting" @confirm="handleApprove" />
+    <ReturnRejectModal v-model="showApproveModal" mode="approve" :conditions="selectedConditions" :busy="rejecting" @confirm="handleApprove" />
   </div>
 </template>
 
@@ -282,6 +282,12 @@ const fetchReturns = async () => {
     loading.value = false;
   }
 };
+
+// Item conditions of the return being approved: damaged items do not go back into stock (QA V4 item 08).
+const selectedConditions = computed(() => {
+  const ret = returns.value.find(r => r.id === selectedReturnId.value);
+  return (ret?.items || []).map(item => (item.condition && item.condition !== '—' ? item.condition : ''));
+});
 
 const openApproveModal = (id) => {
   selectedReturnId.value = id;

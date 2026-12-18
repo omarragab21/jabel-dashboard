@@ -406,6 +406,12 @@ tr.is-selected > td.bulk-col { box-shadow: inset 3px 0 0 #660033; }
 .action-btn.action-btn.action-btn { width: 34px; height: 34px; min-width: 34px; flex: none; padding: 0; border-radius: 8px; }
 .action-btn.action-btn.action-btn > svg { width: 16px; height: 16px; flex: none; }
 .action-btn.action-btn.action-btn:disabled { cursor: not-allowed; }
+/* QA V4 2026-12-18 (item 14): the location-style lists (cities, areas, branches, blog, discount rules, news lines,
+   site images) and the returns / settings lists still had 32 px row buttons. Same 34 × 34 for them. */
+.loc-icon-btn.loc-icon-btn.loc-icon-btn,
+.icon-btn.icon-btn.icon-btn { width: 34px; height: 34px; min-width: 34px; flex: none; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.loc-icon-btn.loc-icon-btn.loc-icon-btn > svg,
+.icon-btn.icon-btn.icon-btn > svg { width: 16px; height: 16px; flex: none; }
 
 /* «الإجراءات»: the header and its buttons are centred together, in Arabic and in English (some screens pushed the
    header to the left and the buttons to the other side). */

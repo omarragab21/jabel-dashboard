@@ -143,7 +143,7 @@
     </template>
 
     <ReturnRejectModal v-model="showRejectModal" :busy="busy" @confirm="handleReject" />
-    <ReturnRejectModal v-model="showApproveModal" mode="approve" :busy="busy" @confirm="handleApprove" />
+    <ReturnRejectModal v-model="showApproveModal" mode="approve" :conditions="displayItems.map(item => item.condition)" :busy="busy" @confirm="handleApprove" />
   </div>
 </template>
 

@@ -4,7 +4,7 @@
     <div v-show="!showForm" class="list-view" style="display: contents">
       <header class="loc-header">
         <div>
-          <h1 class="loc-title page-title">{{ tx('أكواد الخصم', 'Discount Codes') }}</h1>
+          <h1 class="loc-title page-title">{{ tx('قواعد الخصم', 'Discount Rules') }}</h1>
           <p class="loc-subtitle page-subtitle">{{ tx('طريقة حساب خصم تُستخدم في العروض وأكواد الخصم: نسبة أو مبلغ، مع حد أقصى وأقل طلب.', 'How a discount is calculated, reused by offers and discount codes: a percentage or an amount, with a cap and a minimum order.') }}</p>
         </div>
         <div class="loc-header-actions">
@@ -80,7 +80,7 @@
     <EditorPage
       v-if="showForm"
       testid="rule-editor"
-      :back-label="tx('أكواد الخصم', 'Discount Codes')"
+      :back-label="tx('قواعد الخصم', 'Discount Rules')"
       :title="editing ? tx('تعديل القاعدة', 'Edit rule') : tx('قاعدة جديدة', 'New rule')"
       :subtitle="tx('القيمة مطلوبة، والباقي اختياري', 'The value is required, the rest is optional')"
       @back="closeForm"

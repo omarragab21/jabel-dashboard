@@ -65,6 +65,10 @@ export const subscribeNotifications = (onChange, { lang = 'ar', onError } = {}) 
 };
 
 const READ_KEY = 'notifications_read';
+/** False on a browser that never opened the bell: it has no read list yet. */
+export const hasReadState = () => {
+  try { return localStorage.getItem(READ_KEY) !== null; } catch { return true; }
+};
 export const readIds = () => {
   try {
     const list = JSON.parse(localStorage.getItem(READ_KEY) || '[]');

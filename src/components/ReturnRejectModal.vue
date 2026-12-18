@@ -5,7 +5,7 @@
         <h3 class="modal-title">{{ approving ? tx('قبول طلب الإرجاع', 'Approve Return Request') : tx('رفض طلب الإرجاع', 'Reject Return Request') }}</h3>
       </div>
       <div class="modal-body">
-        <p v-if="approving" class="modal-hint">{{ tx('سيتم إضافة المنتج إلى المخزون وإشعار العميل بالقرار في صفحة مرتجعاته.', 'The product goes back into stock and the customer sees the decision on the returns page.') }}</p>
+        <p v-if="approving" class="modal-hint" data-testid="return-approve-hint">{{ approveHint }}</p>
         <label for="reject-reason">{{ approving ? tx('ملاحظة للعميل (اختيارية)', 'Note for the customer (optional)') : tx('سبب الرفض', 'Rejection reason') }}</label>
         <textarea id="reject-reason" v-model="reason" rows="4" :placeholder="approving ? tx('مثال: سيتم رد المبلغ خلال 3 أيام عمل...', 'e.g. The refund is processed within 3 working days...') : tx('يرجى توضيح سبب الرفض...', 'Please explain the reason for rejection...')"></textarea>
       </div>
@@ -27,6 +27,8 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   // 'reject' needs a written reason; 'approve' takes an optional note for the customer.
   mode: { type: String, default: 'reject' },
+  // Condition of each returned item (unopened / opened / damaged). Damaged items are not put back into stock.
+  conditions: { type: Array, default: () => [] },
 });
 const approving = computed(() => props.mode === 'approve');
 const emit = defineEmits(['update:modelValue', 'confirm']);
@@ -34,6 +36,18 @@ const emit = defineEmits(['update:modelValue', 'confirm']);
 const { tx } = useAdminText();
 const dialog = useDialog();
 const reason = ref('');
+
+const approveHint = computed(() => {
+  const known = props.conditions.map(c => String(c || '').toLowerCase()).filter(Boolean);
+  const damaged = known.filter(c => c === 'damaged').length;
+  if (damaged && damaged === known.length) {
+    return tx('المنتج تالف، لذلك لن يعود إلى المخزون. سيتم إشعار العميل بالقرار في صفحة مرتجعاته.', 'The product is damaged, so it does not go back into stock. The customer sees the decision on the returns page.');
+  }
+  if (damaged) {
+    return tx('تعود المنتجات السليمة فقط إلى المخزون، ولا تعود المنتجات التالفة. سيتم إشعار العميل بالقرار في صفحة مرتجعاته.', 'Only the undamaged products go back into stock; damaged ones do not. The customer sees the decision on the returns page.');
+  }
+  return tx('سيتم إضافة المنتج إلى المخزون وإشعار العميل بالقرار في صفحة مرتجعاته.', 'The product goes back into stock and the customer sees the decision on the returns page.');
+});
 
 watch(() => props.modelValue, (open) => { if (open) reason.value = ''; });
 

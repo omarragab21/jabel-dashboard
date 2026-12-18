@@ -160,7 +160,16 @@ onMounted(async () => {
   try {
     feedStore = await import('../firebase/notificationsStore');
     feedRead.value = feedStore.readIds();
+    // QA V4 2026-12-18 (item 21): a browser that never opened the bell counted the whole feed (up to 30 old public
+    // notices) as unread, so the badge always read 9+. Like the order alerts, the first load only records where
+    // things stand; what arrives afterwards counts.
+    let baselined = feedStore.hasReadState();
     stopFeed = feedStore.subscribeNotifications((list, fresh) => {
+      if (!baselined) {
+        baselined = true;
+        feedStore.markRead(list.map((item) => item.id));
+        feedRead.value = feedStore.readIds();
+      }
       feed.value = list;
       if (fresh.length) playNotificationSound();
       // A tab in the background gets a system notification for what just arrived.
@@ -190,7 +199,7 @@ onUnmounted(() => {
         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
         <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
       </svg>
-      <span v-if="unread" class="notification-count" data-testid="bell-unread">{{ unread > 9 ? '9+' : unread }}</span>
+      <span v-if="unread" class="notification-count" dir="ltr" data-testid="bell-unread">{{ unread > 9 ? '9+' : unread }}</span>
     </button>
 
     <div v-if="open" class="bell-backdrop" @click="open = false"></div>
