@@ -1862,6 +1862,12 @@ const submitForm = async () => {
     triggerAlert(tx('اسم المنتج بالعربي مطلوب', 'Arabic product name is required'), 'error');
     return;
   }
+  if (!hasText(form.value.description_ar)) {
+    currentTab.value = 'basic';
+    bilingual.reveal();
+    triggerAlert(tx(`«${tabName('overview')}» بالعربي مطلوب`, `“${tabName('overview')}” in Arabic is required`), 'error');
+    return;
+  }
   const variantRows = variantState.value.rows;
   if (missingVariants()) {
     currentTab.value = 'variants';

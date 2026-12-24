@@ -47,7 +47,7 @@ const normalizeSettings = (data) => {
     const vat = Number(settingsObj.vat_percentage);
     settingsObj.tax_rate = Number.isFinite(vat) ? vat : settingsObj.tax_rate;
   }
-  if (settingsObj.site_contact_phone !== undefined) {
+  if (!settingsObj.support_phone && settingsObj.site_contact_phone) {
     settingsObj.support_phone = settingsObj.site_contact_phone;
   }
   return settingsObj;

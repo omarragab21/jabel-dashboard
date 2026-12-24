@@ -17,6 +17,10 @@ import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
 import { useDialog } from '../composables/useDialog';
 import BilingualField from '../components/BilingualField.vue';
+import FieldVisibility from '../components/FieldVisibility.vue';
+import PhoneNumberInput from '../components/PhoneNumberInput.vue';
+import { isHidden, isRequiredSetting, settingsProblems } from '../domain/settingsRules';
+import { settingsGroupLabel } from '../domain/settingsGroups';
 // The colours the website ships with (website/src/style.css: --color-brand-primary and --color-surface-dark-elevated).
 import { DEFAULT_TAB_TITLES, PRODUCT_TABS_KEY, normalizeTab, parseProductTabs, resolveProductTabs } from '../domain/productTabs';
 import { SOCIAL_KEYS, normalizeSocialLink } from '../domain/socialLinks';
@@ -37,8 +41,7 @@ const dialog = useDialog();
 const section = computed(() => route.meta.settingsSection || 'general');
 // The same pages under Mobile settings save the app's own copy (mobile_ keys).
 const mobile = computed(() => Boolean(route.meta.mobile));
-// Edited once for the website and the app (General settings in the sidebar).
-const shared = computed(() => ['general', 'commerce', 'contact', 'location', 'about'].includes(section.value));
+const groupLabel = computed(() => settingsGroupLabel(section.value));
 const mobileTitles = computed(() => ({
     homepage: [tx('الصفحة الرئيسية', 'Homepage'), tx('قوائم المنتجات وعناوين الأقسام في الشاشة الرئيسية. قبل أول حفظ يعرض التطبيق صفًا لكل فئة', 'Product lists and section titles of the home screen. Until first saved, the app shows one row per category')],
     producttabs: [tx('تفاصيل المنتج', 'Product details'), tx('تبويبات شاشة المنتج في التطبيق: أسماؤها وترتيبها', 'The tabs of the app product screen: names and order')],
@@ -49,13 +52,13 @@ const sectionMeta = computed(() => ({
     homepage: { title: tx('الصفحة الرئيسية', 'Homepage'), subtitle: tx('الأقسام المميزة وعناوين أقسام الصفحة الرئيسية', 'Featured categories and homepage section titles') },
     producttabs: { title: tx('تفاصيل المنتج', 'Product details'), subtitle: tx('تبويبات صفحة المنتج بالموقع: أسماؤها وترتيبها وبياناتها', 'Website product page tabs: their names, order and data') },
     commerce: { title: tx('الأسعار والشحن', 'Pricing & shipping'), subtitle: tx('حد الشحن المجاني وتكلفة الشحن ونسبة الضريبة، للموقع والتطبيق', 'Free shipping threshold, shipping cost and tax rate, for the website and the app') },
-    contact: { title: tx('التواصل والبريد', 'Contact & email'), subtitle: tx('البريد الرئيسي وبريد الدعم ومواقع التواصل، للموقع والتطبيق', 'Main and support email, and social links, for the website and the app') },
+    contact: { title: tx('الهاتف والبريد والتواصل', 'Phone, email & social'), subtitle: tx('رقم وبريد أساسي وآخر ثانوي ومواقع التواصل، للموقع والتطبيق', 'A main and a second phone and email, and social links, for the website and the app') },
     location: { title: tx('العنوان وساعات العمل', 'Address & working hours'), subtitle: tx('عنوان المتجر ومواعيد العمل، للموقع والتطبيق', 'Store address and opening hours, for the website and the app') },
     newsbar: { title: tx('شريط الأخبار', 'News bar'), subtitle: tx('الأخبار التي تظهر في الشريط الأزرق تحت قائمة الموقع، بالعربي والإنجليزي', 'The news shown in the blue bar under the website menu, in Arabic and English') },
     branding: { title: tx('الهوية البصرية', 'Visual identity'), subtitle: tx('الشعارات وأيقونة المتصفح وصورة مشاركة الرابط والألوان الأساسية', 'Logos, browser icon, link-share image and brand colours') },
     seo: { title: tx('تهيئة محركات البحث', 'Search engine optimization'), subtitle: tx('عنوان الموقع ووصفه وكلماته المفتاحية كما تظهر في جوجل ومحركات البحث', 'The site title, description and keywords as Google and other search engines show them') },
     about: { title: tx('من نحن', 'About us'), subtitle: tx('محتوى صفحة «من نحن» في الموقع وشاشة «عن التطبيق»', 'Content of the website About page and the app About screen') },
-    status: { title: tx('حالة الموقع', 'Website status'), subtitle: tx('يعمل الموقع أو هو قيد الإنشاء أو قيد التحديث: ما تختاره يظهر للزوار بدلاً من الموقع', 'Live, under construction or updating: what you pick is shown to visitors instead of the site') },
+    status: { title: tx('حالة الموقع والتطبيق', 'Website & app status'), subtitle: tx('عند الإغلاق تظهر صفحة مغلقة بدلاً من الموقع والتطبيق بالكامل، ولا يمكن التصفح أو الطلب', 'When closed, a closed page replaces the whole website and app: no browsing and no orders') },
     preview: { title: tx('معاينة الموقع', 'Site preview'), subtitle: tx('رابط الموقع الحقيقي الذي يفتحه زر «معاينة الموقع» أعلى لوحة التحكم', 'The live website link opened by the «Preview site» button at the top of the dashboard') },
 }[section.value]));
 const pageMeta = computed(() => {
@@ -85,6 +88,9 @@ const settings = ref({
     use_city_specific_rates: '0',
     default_city_shipping_rate: '0',
     support_phone: '',
+    support_phone_secondary: '',
+    // Optional fields switched off, comma separated (domain/settingsRules.js).
+    hidden_settings: '',
     support_email: '',
     email: '',
     address_ar: '',
@@ -287,7 +293,7 @@ const fetchSettings = async () => {
             const parsedVat = Number(vatPercentage);
             if (Number.isFinite(parsedVat)) settings.value.tax_rate = parsedVat;
         }
-        if (siteContactPhone !== undefined && siteContactPhone !== null && siteContactPhone !== '') {
+        if (!settings.value.support_phone && siteContactPhone) {
             settings.value.support_phone = siteContactPhone;
         }
         homeSectionsSaved.value = parseHomeSections(settings.value[HOME_SECTIONS_KEY]);
@@ -509,12 +515,36 @@ const onSectionCategory = (section) => {
     if (category && !section.title_en && category.name_en) section.title_en = category.name_en;
 };
 
+const socialFields = computed(() => [
+    { key: 'whatsapp', label: t('admin.settings.whatsapp'), placeholder: 'https://wa.me/...' },
+    { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/...' },
+    { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/...' },
+    { key: 'x_twitter', label: 'X / Twitter', placeholder: 'https://x.com/...' },
+    { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/...' },
+    { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/...' },
+    { key: 'snapchat', label: 'Snapchat', placeholder: 'https://snapchat.com/...' },
+    { key: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@...' },
+]);
+
+// Required and format problems of this page; shown under the fields after a refused save, and cleared as they are fixed.
+const saveRefused = ref(false);
+// Under Mobile settings nothing is required: what is left empty there follows the website's own value.
+const currentProblems = () => (mobile.value ? {} : settingsProblems(section.value, settings.value));
+const problems = computed(() => (saveRefused.value ? currentProblems() : {}));
+watch([section, mobile], () => { saveRefused.value = false; });
+
 const saveSettings = async (successMessage = t('admin.settings.success')) => {
     // Never save while the form is still empty and waiting for the API: it would overwrite the real settings.
     if (loading.value) return;
     const badColor = ['primary_color', 'secondary_color'].find((key) => settings.value[key] && !HEX_COLOR.test(String(settings.value[key]).trim()));
     if (badColor) {
         triggerAlert('اللون يجب أن يكون بصيغة #RRGGBB مثل #660033', 'error');
+        return;
+    }
+    const blocking = Object.values(currentProblems());
+    saveRefused.value = blocking.length > 0;
+    if (blocking.length) {
+        triggerAlert(tx(...blocking[0]), 'error');
         return;
     }
     if (section.value === 'contact') {
@@ -550,7 +580,7 @@ const saveSettings = async (successMessage = t('admin.settings.success')) => {
     if (section.value === 'status' && siteStatus.value !== 'live' && siteStatus.value !== savedSiteStatus.value) {
         const closing = siteStatus.value === 'construction' ? tx('تحت الإنشاء', 'under construction') : tx('قيد التحديث', 'updating');
         const ok = await dialog.confirm(
-            tx(`لن يتمكن الزوار من مشاهدة الموقع، وستظهر لهم صفحة «${closing}» إلى أن تعيد الحالة إلى «الموقع يعمل».`, `Visitors will not see the website; they get the «${closing}» page until you set it back to live.`),
+            tx(`سيُغلق الموقع والتطبيق بالكامل: لا تصفح ولا طلبات، وتظهر صفحة «${closing}» إلى أن تعيد الحالة إلى «الموقع يعمل».`, `The whole website and app close: no browsing and no orders. Visitors get the «${closing}» page until you set it back to live.`),
             { type: 'warning', title: tx('تغيير حالة الموقع؟', 'Change the website status?'), confirmText: tx('تأكيد', 'Confirm') },
         );
         if (!ok) return;
@@ -617,7 +647,7 @@ const triggerAlert = (message, type = 'success') => {
     <div class="breadcrumb mb-4">
        <span>{{ t('admin.profile.dashboard') }}</span>
        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-       <span>{{ mobile ? tx('إعدادات الموبايل', 'Mobile settings') : shared ? tx('الإعدادات العامة', 'General settings') : t('admin.settings.title') }}</span>
+       <span>{{ mobile ? tx('إعدادات الموبايل', 'Mobile settings') : tx(...groupLabel) }}</span>
        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
        <span class="active">{{ pageMeta.title }}</span>
     </div>
@@ -654,16 +684,17 @@ const triggerAlert = (message, type = 'success') => {
         </div>
         <div v-if="section === 'general'" class="tab-pane fade-in">
             <div class="form-grid">
-                <BilingualField class="form-group" required="ar" :ar="settings.site_name_ar" :en="settings.site_name_en" testid="site-name">
-                    <template #label><label>{{ tx('اسم المتجر', 'Store name') }} <span class="req">*</span></label></template>
+                <BilingualField class="form-group" required="ar" :invalid-ar="Boolean(problems.site_name)" :ar="settings.site_name_ar" :en="settings.site_name_en" testid="site-name">
+                    <template #label><label>{{ tx('اسم المتجر', 'Store name') }} <span v-if="isRequiredSetting('site_name')" class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.site_name_ar" dir="rtl" placeholder="اسم المتجر بالعربي" data-testid="site-name-ar" />
                         <input v-show="lang === 'en'" type="text" v-model="settings.site_name_en" dir="ltr" placeholder="Store name in English" class="ltr-input" data-testid="site-name-en" />
                         <small class="field-hint">{{ lang === 'ar' ? tx('يظهر في تبويب المتصفح عندما يكون الموقع بالعربي.', 'Shown in the browser tab when the site is in Arabic.') : tx('يظهر في تبويب المتصفح عندما يكون الموقع بالإنجليزي.', 'Shown in the browser tab when the site is in English.') }}</small>
+                        <span v-if="problems.site_name" class="field-error" role="alert" data-testid="error-site_name">{{ tx(...problems.site_name) }}</span>
                     </template>
                 </BilingualField>
                 <BilingualField class="form-group" :ar="settings.site_description_ar" :en="settings.site_description_en" testid="site-description">
-                    <template #label><label>{{ tx('وصف المتجر', 'Store description') }}</label></template>
+                    <template #label><span class="label-row"><label>{{ tx('وصف المتجر', 'Store description') }}</label><FieldVisibility v-model="settings.hidden_settings" field="site_description" :label="tx('وصف المتجر', 'Store description')" /></span></template>
                     <template #default="{ lang }">
                         <textarea v-show="lang === 'ar'" v-model="settings.site_description_ar" rows="3" maxlength="300" dir="rtl" placeholder="نبذة قصيرة تظهر في فوتر الموقع وفي «عن التطبيق»" data-testid="site-description-ar"></textarea>
                         <textarea v-show="lang === 'en'" v-model="settings.site_description_en" rows="3" maxlength="300" dir="ltr" placeholder="A short note shown in the website footer and in About the app" class="ltr-input" data-testid="site-description-en"></textarea>
@@ -698,69 +729,72 @@ const triggerAlert = (message, type = 'success') => {
         <div v-if="section === 'commerce'" class="tab-pane fade-in">
             <div class="form-grid">
                 <div class="form-group">
-                    <label>{{ t('admin.settings.free_delivery') }} ({{ t('admin.dashboard.sar') }}) <span class="req">*</span></label>
-                    <input type="text" v-model="settings.free_delivery_threshold" placeholder="0" />
+                    <label>{{ t('admin.settings.free_delivery') }} ({{ t('admin.dashboard.sar') }}) <span v-if="isRequiredSetting('free_delivery_threshold')" class="req">*</span></label>
+                    <input type="text" inputmode="decimal" v-model="settings.free_delivery_threshold" placeholder="0" />
+                    <small class="field-hint">{{ tx('اختياري: اتركه فارغًا أو صفرًا فلا يظهر عرض الشحن المجاني.', 'Optional: left empty or zero, no free delivery offer is shown.') }}</small>
+                    <span v-if="problems.free_delivery_threshold" class="field-error" role="alert" data-testid="error-free_delivery_threshold">{{ tx(...problems.free_delivery_threshold) }}</span>
                 </div>
                 <div class="form-group">
-                    <label>{{ t('admin.settings.shipping_cost') }} ({{ t('admin.dashboard.sar') }}) <span class="req">*</span></label>
-                    <input type="text" v-model="settings.shipping_cost" placeholder="0" />
+                    <label>{{ t('admin.settings.shipping_cost') }} ({{ t('admin.dashboard.sar') }}) <span v-if="isRequiredSetting('shipping_cost')" class="req">*</span></label>
+                    <input type="text" inputmode="decimal" v-model="settings.shipping_cost" placeholder="0" />
+                    <span v-if="problems.shipping_cost" class="field-error" role="alert" data-testid="error-shipping_cost">{{ tx(...problems.shipping_cost) }}</span>
                 </div>
                 <div class="form-group">
-                    <label>{{ t('admin.settings.tax_rate') }} (%) <span class="req">*</span></label>
-                    <input type="text" v-model="settings.tax_rate" placeholder="0" />
+                    <label>{{ t('admin.settings.tax_rate') }} (%) <span v-if="isRequiredSetting('tax_rate')" class="req">*</span></label>
+                    <input type="text" inputmode="decimal" v-model="settings.tax_rate" placeholder="0" />
+                    <span v-if="problems.tax_rate" class="field-error" role="alert" data-testid="error-tax_rate">{{ tx(...problems.tax_rate) }}</span>
                 </div>
             </div>
         </div>
 
-        <!-- Contact: emails, phone and social links -->
+        <!-- Contact: a main and a second phone and email, then the social links -->
         <div v-if="section === 'contact'" class="tab-pane fade-in">
-            <div class="form-grid">
+            <p class="field-hint pane-note">{{ tx('الحقول التي عليها * مطلوبة. الباقي اختياري: إذا تُرك فارغًا أو أُخفي فلا يظهر في الموقع أو التطبيق ولا يترك فراغًا مكانه.', 'Fields marked * are required. The rest are optional: left empty or hidden, they do not show on the website or in the app and leave no gap.') }}</p>
+            <h3 class="pane-subheading">{{ tx('أرقام الهاتف', 'Phone numbers') }}</h3>
+            <div class="form-grid" data-testid="contact-phones">
                 <div class="form-group">
-                    <label>{{ t('admin.settings.email') }} <span class="req">*</span></label>
-                    <input type="email" v-model="settings.email" placeholder="name@example.com" class="ltr-input" />
+                    <span class="label-row"><label for="setting-support_phone">{{ tx('رقم الهاتف الأساسي', 'Main phone number') }} <span v-if="isRequiredSetting('support_phone')" class="req">*</span></label></span>
+                    <PhoneNumberInput
+                        v-model="settings.support_phone"
+                        input-id="setting-support_phone"
+                        class="settings-phone"
+                        :error="Boolean(problems.support_phone)"
+                        :country-label="tx('الدولة', 'Country')"
+                        :plain-label="tx('رقم موحّد أو مجاني (بدون مفتاح دولة)', 'Free or unified number (no country code)')"
+                    />
+                    <span v-if="problems.support_phone" class="field-error" role="alert" data-testid="error-support_phone">{{ tx(...problems.support_phone) }}</span>
                 </div>
-                <div class="form-group">
-                    <label>{{ t('admin.settings.support_email') }} <span class="req">*</span></label>
-                    <input type="email" v-model="settings.support_email" placeholder="name@example.com" class="ltr-input" />
+                <div class="form-group" :class="{ 'is-hidden-field': isHidden(settings.hidden_settings, 'support_phone_secondary') }">
+                    <span class="label-row"><label for="setting-support_phone_secondary">{{ tx('رقم الهاتف الثانوي', 'Second phone number') }} <span v-if="isRequiredSetting('support_phone_secondary')" class="req">*</span></label><FieldVisibility v-model="settings.hidden_settings" field="support_phone_secondary" :label="tx('رقم الهاتف الثانوي', 'Second phone number')" /></span>
+                    <PhoneNumberInput
+                        v-model="settings.support_phone_secondary"
+                        input-id="setting-support_phone_secondary"
+                        class="settings-phone"
+                        :error="Boolean(problems.support_phone_secondary)"
+                        :country-label="tx('الدولة', 'Country')"
+                        :plain-label="tx('رقم موحّد أو مجاني (بدون مفتاح دولة)', 'Free or unified number (no country code)')"
+                    />
+                    <span v-if="problems.support_phone_secondary" class="field-error" role="alert" data-testid="error-support_phone_secondary">{{ tx(...problems.support_phone_secondary) }}</span>
                 </div>
+            </div>
+            <h3 class="pane-subheading">{{ tx('البريد الإلكتروني', 'Email') }}</h3>
+            <div class="form-grid" data-testid="contact-emails">
                 <div class="form-group">
-                    <label>{{ t('admin.settings.support_phone') }} <span class="req">*</span></label>
-                    <input type="text" v-model="settings.support_phone" placeholder="+966 5X XXX XXXX" class="ltr-input" />
+                    <span class="label-row"><label for="setting-email">{{ tx('البريد الإلكتروني الأساسي', 'Main email') }} <span v-if="isRequiredSetting('email')" class="req">*</span></label></span>
+                    <input id="setting-email" type="email" v-model.trim="settings.email" placeholder="name@example.com" class="ltr-input" />
+                    <span v-if="problems.email" class="field-error" role="alert" data-testid="error-email">{{ tx(...problems.email) }}</span>
+                </div>
+                <div class="form-group" :class="{ 'is-hidden-field': isHidden(settings.hidden_settings, 'support_email') }">
+                    <span class="label-row"><label for="setting-support_email">{{ tx('البريد الإلكتروني الثانوي', 'Second email') }} <span v-if="isRequiredSetting('support_email')" class="req">*</span></label><FieldVisibility v-model="settings.hidden_settings" field="support_email" :label="tx('البريد الإلكتروني الثانوي', 'Second email')" /></span>
+                    <input id="setting-support_email" type="email" v-model.trim="settings.support_email" placeholder="name@example.com" class="ltr-input" />
+                    <span v-if="problems.support_email" class="field-error" role="alert" data-testid="error-support_email">{{ tx(...problems.support_email) }}</span>
                 </div>
             </div>
             <h3 class="pane-subheading">{{ tx('مواقع التواصل الاجتماعي', 'Social media') }}</h3>
-            <div class="form-grid">
-                <div class="form-group">
-                    <label>{{ t('admin.settings.whatsapp') }}</label>
-                    <input type="text" v-model="settings.whatsapp" placeholder="https://wa.me/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>Facebook</label>
-                    <input type="text" v-model="settings.facebook" placeholder="https://facebook.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>Instagram</label>
-                    <input type="text" v-model="settings.instagram" placeholder="https://instagram.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>X / Twitter</label>
-                    <input type="text" v-model="settings.x_twitter" placeholder="https://x.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>LinkedIn</label>
-                    <input type="text" v-model="settings.linkedin" placeholder="https://linkedin.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>YouTube</label>
-                    <input type="text" v-model="settings.youtube" placeholder="https://youtube.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>Snapchat</label>
-                    <input type="text" v-model="settings.snapchat" placeholder="https://snapchat.com/..." class="ltr-input" />
-                </div>
-                <div class="form-group">
-                    <label>TikTok</label>
-                    <input type="text" v-model="settings.tiktok" placeholder="https://tiktok.com/@..." class="ltr-input" />
+            <div class="form-grid" data-testid="contact-social">
+                <div v-for="social in socialFields" :key="social.key" class="form-group" :class="{ 'is-hidden-field': isHidden(settings.hidden_settings, social.key) }">
+                    <span class="label-row"><label :for="`setting-${social.key}`">{{ social.label }}</label><FieldVisibility v-model="settings.hidden_settings" :field="social.key" :label="social.label" /></span>
+                    <input :id="`setting-${social.key}`" type="text" v-model="settings[social.key]" :placeholder="social.placeholder" class="ltr-input" />
                 </div>
             </div>
         </div>
@@ -768,26 +802,27 @@ const triggerAlert = (message, type = 'success') => {
         <!-- Address & working hours -->
         <div v-if="section === 'location'" class="tab-pane fade-in">
             <div class="form-grid">
-                <BilingualField class="form-group full-width" required="ar" :ar="settings.address_ar" :en="settings.address_en" testid="address">
-                    <template #label><label>{{ tx('العنوان', 'Address') }} <span class="req">*</span></label></template>
+                <BilingualField class="form-group full-width" required="ar" :invalid-ar="Boolean(problems.address)" :ar="settings.address_ar" :en="settings.address_en" testid="address">
+                    <template #label><label>{{ tx('العنوان', 'Address') }} <span v-if="isRequiredSetting('address')" class="req">*</span></label></template>
                     <template #default="{ lang }">
                         <textarea v-show="lang === 'ar'" v-model="settings.address_ar" rows="2" dir="rtl" placeholder="المملكة الأردنية الهاشمية - عمّان" data-testid="address-ar"></textarea>
                         <textarea v-show="lang === 'en'" v-model="settings.address_en" rows="2" dir="ltr" placeholder="Hashemite Kingdom of Jordan - Amman" class="ltr-input" data-testid="address-en"></textarea>
+                        <span v-if="problems.address" class="field-error" role="alert" data-testid="error-address">{{ tx(...problems.address) }}</span>
                     </template>
                 </BilingualField>
 
                 <div class="form-group full-width">
                     <small class="field-hint">{{ tx('ساعات العمل وساعات الجمعة تظهر في فوتر الموقع وصفحة «تواصل معنا» وشاشة «عن التطبيق». اكتب اليوم والوقت معًا مثل: السبت - الخميس: 9:00 ص - 10:00 م', 'Working hours and Friday hours show in the website footer, the Contact page and the app About screen. Write the day and time together, e.g. Saturday - Thursday: 9:00 AM - 10:00 PM') }}</small>
                 </div>
-                <BilingualField class="form-group full-width" required="ar" :ar="settings.working_hours_ar" :en="settings.working_hours_en" testid="working-hours">
-                    <template #label><label>{{ tx('ساعات العمل', 'Working hours') }} <span class="req">*</span></label></template>
+                <BilingualField class="form-group full-width" :ar="settings.working_hours_ar" :en="settings.working_hours_en" testid="working-hours">
+                    <template #label><span class="label-row"><label>{{ tx('ساعات العمل', 'Working hours') }}</label><FieldVisibility v-model="settings.hidden_settings" field="working_hours" :label="tx('ساعات العمل', 'Working hours')" /></span></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.working_hours_ar" dir="rtl" placeholder="السبت - الخميس: 9:00 ص - 10:00 م" data-testid="working-hours-ar" />
                         <input v-show="lang === 'en'" type="text" v-model="settings.working_hours_en" dir="ltr" placeholder="Saturday - Thursday: 9:00 AM - 10:00 PM" class="ltr-input" data-testid="working-hours-en" />
                     </template>
                 </BilingualField>
-                <BilingualField class="form-group full-width" required="ar" :ar="settings.friday_hours_ar" :en="settings.friday_hours_en" testid="friday-hours">
-                    <template #label><label>{{ tx('ساعات يوم الجمعة', 'Friday hours') }} <span class="req">*</span></label></template>
+                <BilingualField class="form-group full-width" :ar="settings.friday_hours_ar" :en="settings.friday_hours_en" testid="friday-hours">
+                    <template #label><span class="label-row"><label>{{ tx('ساعات يوم الجمعة', 'Friday hours') }}</label><FieldVisibility v-model="settings.hidden_settings" field="friday_hours" :label="tx('ساعات يوم الجمعة', 'Friday hours')" /></span></template>
                     <template #default="{ lang }">
                         <input v-show="lang === 'ar'" type="text" v-model="settings.friday_hours_ar" dir="rtl" placeholder="الجمعة: 4:00 م - 10:00 م" data-testid="friday-hours-ar" />
                         <input v-show="lang === 'en'" type="text" v-model="settings.friday_hours_en" dir="ltr" placeholder="Friday: 4:00 PM - 10:00 PM" class="ltr-input" data-testid="friday-hours-en" />
@@ -850,7 +885,7 @@ const triggerAlert = (message, type = 'success') => {
                             <span class="status-text"><strong>{{ option.title }}</strong><small>{{ option.hint }}</small></span>
                         </label>
                     </div>
-                    <small class="field-hint">{{ tx('اضغط «حفظ» لتطبيق الحالة. تبقى لوحة التحكم تعمل دائماً، ويظهر التغيير للزوار عند فتح الموقع أو تحديث الصفحة.', 'Press Save to apply. This dashboard always keeps working; visitors see the change when they open or refresh the site.') }}</small>
+                    <small class="field-hint">{{ tx('اضغط «حفظ» لتطبيق الحالة. تبقى لوحة التحكم تعمل دائماً، ومن كان يتصفح الموقع أو التطبيق وقتها يُغلق عنده خلال نصف دقيقة تقريباً.', 'Press Save to apply. This dashboard always keeps working; anyone browsing the website or the app at that moment is closed out within about half a minute.') }}</small>
                 </div>
                 <BilingualField v-if="siteStatus !== 'live'" class="form-group full-width" :ar="settings.site_status_message_ar" :en="settings.site_status_message_en" testid="site-status-message">
                     <template #label><label>{{ tx('رسالة للزوار (اختياري)', 'Message for visitors (optional)') }}</label></template>
@@ -976,7 +1011,8 @@ const triggerAlert = (message, type = 'success') => {
         <div v-if="section === 'branding'" class="tab-pane fade-in">
             <div class="form-grid">
                 <div class="form-group full-width">
-                    <label>{{ t('admin.settings.logo') }} <span class="req">*</span></label>
+                    <label>{{ t('admin.settings.logo') }} <span v-if="!mobile && isRequiredSetting('logo')" class="req">*</span></label>
+                    <span v-if="problems.logo" class="field-error" role="alert" data-testid="error-logo">{{ tx(...problems.logo) }}</span>
                     <div class="logo-upload-container">
                         <div class="logo-preview-box">
                             <img v-if="logoPreview" :src="logoPreview" />
@@ -998,7 +1034,7 @@ const triggerAlert = (message, type = 'success') => {
                 </div>
 
                 <div v-if="!mobile" class="form-group full-width">
-                    <label>{{ t('admin.settings.footer_logo') }} <span class="req">*</span></label>
+                    <label>{{ t('admin.settings.footer_logo') }}</label>
                     <div class="logo-upload-container">
                         <div class="logo-preview-box dark">
                             <img v-if="footerLogoPreview" :src="footerLogoPreview" />
@@ -1019,7 +1055,7 @@ const triggerAlert = (message, type = 'success') => {
                     </div>
                 </div>
                 <div v-if="!mobile" class="form-group full-width">
-                    <label>{{ t('admin.settings.favicon') }} <span class="req">*</span></label>
+                    <label>{{ t('admin.settings.favicon') }}</label>
                     <div class="logo-upload-container">
                         <div class="logo-preview-box small">
                             <img v-if="faviconPreview" :src="faviconPreview" />
@@ -1333,6 +1369,11 @@ const triggerAlert = (message, type = 'success') => {
 
 .ltr-input { direction: ltr; text-align: left; }
 .req { color: #dc2626; }
+.field-error { display: block; margin-top: 6px; color: #dc2626; font-size: 0.8rem; font-weight: 600; }
+.label-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; }
+.form-group .label-row label { margin-bottom: 0; }
+.is-hidden-field input, .is-hidden-field :deep(.phone-input-wrapper) { opacity: 0.55; }
+.settings-phone { --phone-height: 50px; --phone-radius: 12px; --phone-border: #f3f4f6; --phone-font-weight: 400; --phone-font-size: 0.95rem; }
 
 /* Toggle Switch */
 .toggle-row { display: flex; align-items: center; justify-content: space-between; background: #f9fafb; padding: 16px 20px; border-radius: 14px; border: 1px solid #f3f4f6; gap: 1rem; }

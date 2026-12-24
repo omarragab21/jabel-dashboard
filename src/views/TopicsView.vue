@@ -220,7 +220,7 @@ const bulkActions = computed(() => [
 
     <p class="scope-note" data-testid="topics-scope-note">
       {{ tx('صفحات «من نحن» و«سياسة الخصوصية» و«الشروط والأحكام» تُدار من', 'The About, Privacy Policy and Terms & Conditions pages are managed from') }}
-      <router-link to="/admin/settings/about">{{ tx('إعداد الموقع', 'Site setup') }}</router-link>
+      <router-link to="/admin/settings/about">{{ tx('الصفحات والسياسات', 'Pages & policies') }}</router-link>
       {{ tx('ولا تُضاف هنا. هذه الصفحة للمحتوى الإضافي فقط.', 'and are not added here. This page is for extra content only.') }}
     </p>
 

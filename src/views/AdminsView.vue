@@ -8,6 +8,7 @@ import { localizeMessage } from '../utils/uiMessages';
 import { ref, computed, onMounted } from 'vue';
 import adminManagementService from '../application/adminManagementService';
 import { useAdminText } from '../composables/useAdminText';
+import PhoneNumberInput from '../components/PhoneNumberInput.vue';
 import { useAdminProfile } from '../composables/useAdminProfile';
 import { safeObjectUrl } from '../utils/adminSecurity';
 import ImageCropModal from '../components/ImageCropModal.vue';
@@ -403,25 +404,25 @@ const bulkActions = computed(() => [
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="adm-name">{{ tx('الاسم', 'Name') }}</label>
+            <label class="form-label" for="adm-name">{{ tx('الاسم', 'Name') }} <span class="req">*</span></label>
             <input id="adm-name" v-model="form.name" type="text" class="form-control" :class="{ invalid: errors.name }" :maxlength="NAME_MAX + 20" :placeholder="tx('أدخل الاسم الكامل', 'Enter the full name')" autocomplete="off" />
             <span v-if="errors.name" class="field-error" data-testid="err-name">{{ fieldMessage('name') }}</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="adm-email">{{ tx('البريد الإلكتروني', 'Email') }}</label>
+            <label class="form-label" for="adm-email">{{ tx('البريد الإلكتروني', 'Email') }} <span class="req">*</span></label>
             <input id="adm-email" v-model="form.email" type="email" class="form-control ltr-text" :class="{ invalid: errors.email }" placeholder="admin@example.com" autocomplete="off" />
             <span v-if="errors.email" class="field-error" data-testid="err-email">{{ fieldMessage('email') }}</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="adm-phone">{{ tx('رقم الجوال', 'Phone') }}</label>
-            <input id="adm-phone" v-model="form.phone" type="tel" class="form-control ltr-text" :class="{ invalid: errors.phone }" placeholder="+962 79 123 4567" autocomplete="off" />
+            <label class="form-label" for="adm-phone">{{ tx('رقم الجوال', 'Phone') }} <span class="req">*</span></label>
+            <PhoneNumberInput v-model="form.phone" input-id="adm-phone" class="admin-phone" :error="Boolean(errors.phone)" :country-label="tx('الدولة', 'Country')" />
             <span v-if="errors.phone" class="field-error" data-testid="err-phone">{{ fieldMessage('phone') }}</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="adm-password">{{ isEditing ? tx('كلمة المرور (اتركها فارغة بدون تغيير)', 'Password (leave blank to keep it)') : tx('كلمة المرور', 'Password') }}</label>
+            <label class="form-label" for="adm-password">{{ isEditing ? tx('كلمة المرور (اتركها فارغة بدون تغيير)', 'Password (leave blank to keep it)') : tx('كلمة المرور', 'Password') }} <span v-if="!isEditing" class="req">*</span></label>
             <div class="password-wrap">
               <input id="adm-password" v-model="form.password" :type="showPassword ? 'text' : 'password'" class="form-control ltr-text" :class="{ invalid: errors.password }" :placeholder="tx('أدخل كلمة المرور', 'Enter a password')" autocomplete="new-password" />
               <button type="button" class="eye-btn" :aria-label="showPassword ? tx('إخفاء', 'Hide') : tx('إظهار', 'Show')" @click="showPassword = !showPassword">
@@ -484,6 +485,8 @@ const bulkActions = computed(() => [
 </template>
 
 <style scoped>
+.admin-phone { --phone-height: 44px; --phone-radius: 8px; }
+.req { color: #dc2626; }
 .admins-page { display: flex; flex-direction: column; gap: 1.25rem; font-family: 'IBM Plex Sans Arabic', sans-serif; padding-bottom: 3rem; }
 
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }

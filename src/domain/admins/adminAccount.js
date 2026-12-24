@@ -28,7 +28,7 @@ const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 export const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value || '').trim());
 
-// Digits with an optional leading + and the usual separators, 7 to 15 digits.
+// Digits with an optional leading + and the usual separators, 7 to 15 digits; the form's country picker adds the code.
 export const isValidPhone = (value) => {
   const text = String(value || '').trim();
   if (!/^\+?[0-9\s\-()]+$/.test(text)) return false;

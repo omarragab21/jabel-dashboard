@@ -3,6 +3,7 @@ import { localizeMessage } from '../utils/uiMessages';
 import { ref, computed, onMounted } from 'vue';
 import adminManagementService from '../application/adminManagementService';
 import { useAdminText } from '../composables/useAdminText';
+import PhoneNumberInput from '../components/PhoneNumberInput.vue';
 import { useAdminProfile } from '../composables/useAdminProfile';
 import {
   NAME_MAX, PASSWORD_MIN, validateProfileForm, validatePasswordChange, passwordStrength,
@@ -160,13 +161,13 @@ const savePassword = async () => {
           <form class="form" novalidate @submit.prevent="saveProfile">
             <div class="field-row">
               <div class="form-group">
-                <label class="form-label" for="pf-name">{{ tx('الاسم', 'Name') }}</label>
+                <label class="form-label" for="pf-name">{{ tx('الاسم', 'Name') }} <span class="req">*</span></label>
                 <input id="pf-name" v-model="form.name" type="text" class="form-control" :class="{ invalid: profileErrors.name }" autocomplete="name" data-testid="pf-name" />
                 <span v-if="profileErrors.name" class="field-error" data-testid="err-pf-name">{{ messageFor('profile', 'name') }}</span>
               </div>
               <div class="form-group">
-                <label class="form-label" for="pf-phone">{{ tx('رقم الجوال', 'Phone') }}</label>
-                <input id="pf-phone" v-model="form.phone" type="tel" class="form-control ltr-text" :class="{ invalid: profileErrors.phone }" autocomplete="tel" data-testid="pf-phone" />
+                <label class="form-label" for="pf-phone">{{ tx('رقم الجوال', 'Phone') }} <span class="req">*</span></label>
+                <PhoneNumberInput v-model="form.phone" input-id="pf-phone" class="admin-phone" :error="Boolean(profileErrors.phone)" :country-label="tx('الدولة', 'Country')" data-testid="pf-phone" />
                 <span v-if="profileErrors.phone" class="field-error" data-testid="err-pf-phone">{{ messageFor('profile', 'phone') }}</span>
               </div>
             </div>
@@ -193,7 +194,7 @@ const savePassword = async () => {
           <p class="card-sub">{{ tx(`استخدم ${PASSWORD_MIN} أحرف على الأقل، ويُفضّل مزيج من الحروف والأرقام والرموز.`, `Use at least ${PASSWORD_MIN} characters; a mix of letters, numbers and symbols is best.`) }}</p>
           <form class="form" novalidate @submit.prevent="savePassword">
             <div class="form-group">
-              <label class="form-label" for="pw-current">{{ tx('كلمة المرور الحالية', 'Current password') }}</label>
+              <label class="form-label" for="pw-current">{{ tx('كلمة المرور الحالية', 'Current password') }} <span class="req">*</span></label>
               <div class="password-wrap">
                 <input id="pw-current" v-model="pw.current" :type="show.current ? 'text' : 'password'" class="form-control ltr-text" :class="{ invalid: pwErrors.current }" autocomplete="current-password" data-testid="pw-current" />
                 <button type="button" class="eye-btn" :aria-label="show.current ? tx('إخفاء', 'Hide') : tx('إظهار', 'Show')" @click="show.current = !show.current">
@@ -205,7 +206,7 @@ const savePassword = async () => {
             </div>
             <div class="field-row">
               <div class="form-group">
-                <label class="form-label" for="pw-next">{{ tx('كلمة المرور الجديدة', 'New password') }}</label>
+                <label class="form-label" for="pw-next">{{ tx('كلمة المرور الجديدة', 'New password') }} <span class="req">*</span></label>
                 <div class="password-wrap">
                   <input id="pw-next" v-model="pw.next" :type="show.next ? 'text' : 'password'" class="form-control ltr-text" :class="{ invalid: pwErrors.next }" autocomplete="new-password" data-testid="pw-next" />
                   <button type="button" class="eye-btn" :aria-label="show.next ? tx('إخفاء', 'Hide') : tx('إظهار', 'Show')" @click="show.next = !show.next">
@@ -220,7 +221,7 @@ const savePassword = async () => {
                 <span v-if="pwErrors.next" class="field-error" data-testid="err-pw-next">{{ messageFor('pw', 'next') }}</span>
               </div>
               <div class="form-group">
-                <label class="form-label" for="pw-confirm">{{ tx('تأكيد كلمة المرور', 'Confirm password') }}</label>
+                <label class="form-label" for="pw-confirm">{{ tx('تأكيد كلمة المرور', 'Confirm password') }} <span class="req">*</span></label>
                 <div class="password-wrap">
                   <input id="pw-confirm" v-model="pw.confirm" :type="show.confirm ? 'text' : 'password'" class="form-control ltr-text" :class="{ invalid: pwErrors.confirm }" autocomplete="new-password" data-testid="pw-confirm" />
                   <button type="button" class="eye-btn" :aria-label="show.confirm ? tx('إخفاء', 'Hide') : tx('إظهار', 'Show')" @click="show.confirm = !show.confirm">
@@ -247,6 +248,8 @@ const savePassword = async () => {
 </template>
 
 <style scoped>
+.admin-phone { --phone-height: 44px; --phone-radius: 8px; }
+.req { color: #dc2626; }
 .profile-page { display: flex; flex-direction: column; gap: 1.25rem; font-family: 'IBM Plex Sans Arabic', sans-serif; padding-bottom: 3rem; }
 .page-header { display: flex; align-items: center; justify-content: space-between; }
 .header-titles { display: flex; align-items: center; gap: 0.9rem; }

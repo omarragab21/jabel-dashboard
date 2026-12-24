@@ -88,9 +88,9 @@ export const buildSettingsPayload = (settings = {}) => {
     // The backend applies vat_percentage as a percentage (14 = 14%), not a fraction.
     if (Number.isFinite(taxRate)) normalized.vat_percentage = taxRate;
   }
-  if (!hasValue(normalized.site_contact_phone) && hasValue(normalized.support_phone)) {
-    normalized.site_contact_phone = normalized.support_phone;
-  }
+  // The form edits support_phone; site_contact_phone is its older copy. The loaded copy used to be sent back as it was
+  // and win on the next load, so a changed number returned to the old one.
+  if (Object.hasOwn(normalized, 'support_phone')) normalized.site_contact_phone = normalized.support_phone;
   normalized.social_links = socialLinks;
 
   return Object.entries(normalized).map(([key, value]) => ({
