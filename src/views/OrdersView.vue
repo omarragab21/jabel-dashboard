@@ -156,7 +156,7 @@
       <div class="modal-content view-content-large">
         <div class="view-header-bar">
           <div class="right-col">
-            <h3 class="view-title">{{ tx('تفاصيل الطلب', 'Order details') }} #{{ viewOrder?.orderNumber }}</h3>
+            <h3 class="view-title">{{ tx('تفاصيل الطلب', 'Order details') }} <bdi dir="ltr" data-testid="view-order-number">#{{ viewOrder?.orderNumber }}</bdi></h3>
             <span class="view-time">{{ viewOrder?.date }} - {{ viewOrder?.time }}</span>
             <span class="status-badge" :class="viewOrder?.status">{{ trackingStatusText(viewOrder?.status) }}</span>
           </div>
@@ -231,6 +231,12 @@
                                 {{ option.group }}: <strong>{{ option.name }}</strong>
                               </span>
                             </div>
+                            <span v-for="addon in (prod.addons || [])" :key="addon.id" class="p-addon" data-testid="order-item-addon">
+                              <strong>{{ addon.name }}</strong>
+                              <bdi v-if="addon.total" dir="ltr">+{{ addon.total.toFixed(2) }}</bdi>
+                              <span v-if="addon.text">{{ tx('الرسالة:', 'Message:') }} «<bdi>{{ addon.text }}</bdi>»</span>
+                            </span>
+                            <span v-if="prod.note" class="p-note" data-testid="order-item-note">{{ tx('ملاحظة العميل:', 'Customer note:') }} {{ prod.note }}</span>
                           </div>
                         </div>
                       </td>
@@ -351,7 +357,7 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.59-9.21l5.67-2.36"/></svg>
           </div>
           <h3 class="modal-title">{{ tx('تحديث حالة الطلب', 'Update Order Status') }}</h3>
-          <p class="modal-subtitle">{{ tx('اختر الحالة الجديدة للطلب رقم', 'Choose the new status for order') }} #{{ viewOrder?.orderNumber }}</p>
+          <p class="modal-subtitle">{{ tx('اختر الحالة الجديدة للطلب رقم', 'Choose the new status for order') }} <bdi dir="ltr">#{{ viewOrder?.orderNumber }}</bdi></p>
         </div>
 
         <form @submit.prevent="requestStatusUpdate" class="status-form">
@@ -808,7 +814,7 @@ const bulkActions = computed(() => []);
 .status-badge { display: inline-block; padding: 0.3rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .status-badge.pending { background: #fffbeb; color: #d97706; }
 .status-badge.paid_confirmed { background: #f0fdf4; color: #15803d; }
-.status-badge.processing { background: #eff6ff; color: #3b82f6; }
+.status-badge.processing { background: #eff6ff; color: #1d4ed8; } /* 6.1:1 (was #3b82f6, 3.4:1) */
 .status-badge.shipped { background: #f3f4f6; color: #660033; }
 .status-badge.in_transit { background: #fdf2f8; color: #9d174d; }
 .status-badge.delivered { background: #ecfdf5; color: #059669; }
@@ -989,4 +995,6 @@ const bulkActions = computed(() => []);
   color: #660033;
   white-space: pre-wrap;
 }
+.p-addon { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: #F0FDF4; color: #166534; font-size: 0.78rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
+.p-note { display: block; margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: #FFF7ED; color: #9A3412; font-size: 0.78rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
 </style>

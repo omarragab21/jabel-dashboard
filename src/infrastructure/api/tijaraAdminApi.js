@@ -5,7 +5,8 @@ import { encodePathSegment } from '../../utils/adminSecurity';
 // points would stay on the product (the API clears a field only when it receives it blank). The product
 // discount is cleared the same way.
 const CLEARABLE_POINT_FIELDS = ['product_description', 'key_features', 'tips', 'shipping_info'].flatMap((field) => [`${field}_en`, `${field}_ar`]);
-const CLEARABLE_FIELDS = [...CLEARABLE_POINT_FIELDS, 'discount_percentage', 'button_text_en', 'button_text_ar', 'brand_id'];
+// `addon_ids` blank detaches every add-on of the variant (an empty array would send nothing and keep them).
+const CLEARABLE_FIELDS = [...CLEARABLE_POINT_FIELDS, 'discount_percentage', 'button_text_en', 'button_text_ar', 'brand_id', 'addon_ids'];
 const withClearedPoints = (payload) => {
   const next = { ...payload };
   CLEARABLE_POINT_FIELDS.forEach((key) => {
@@ -69,7 +70,8 @@ const offerForm = (payload, file, fileKey = 'image_file') => {
 export const variantForm = (payload, files = []) => {
   const body = new FormData();
   Object.entries(payload).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === '') return;
+    // A blank `addon_ids` is kept on purpose: it detaches the variant's add-ons.
+    if (value === undefined || value === null || (value === '' && key !== 'addon_ids')) return;
     if (typeof value === 'boolean') body.append(key, value ? '1' : '0');
     else appendField(body, key, value);
   });
@@ -152,15 +154,7 @@ export const tijaraAdminApi = {
   getDiscountCode: (id) => api.get(`/v1/dashboard/discount-codes/${encodePathSegment(id, 'discount code id')}`),
   deleteDiscountCode: (id) => api.delete(`/v1/dashboard/discount-codes/${encodePathSegment(id, 'discount code id')}`),
 
-  // قواعد الخصم: the calculation only (percentage or fixed, cap, minimum order). JSON bodies.
-  listDiscounts: (params = {}) => api.get('/v1/dashboard/discounts', { params }),
-  getDiscount: (id) => api.get(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`),
-  createDiscount: (payload) => api.post('/v1/dashboard/discounts', payload, json),
-  updateDiscount: (id, payload) => api.put(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`, payload, json),
-  toggleDiscountStatus: (id) => api.patch(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}/toggle-status`),
-  deleteDiscount: (id) => api.delete(`/v1/dashboard/discounts/${encodePathSegment(id, 'discount id')}`),
-
-  // العروض: names, picture, dates, limits and products, linked to a discount rule and / or a buy-X-get-Y rule.
+  // العروض: names, picture, dates, limits and products, with a discount and / or a buy-X-get-Y rule.
   // PHP does not read a multipart PUT body, so an update is a POST with Laravel's `_method=PUT` override.
   // Brands (العلامات التجارية): multipart like offers; the logo travels as logo_file.
   listBrands: (params = {}) => api.get('/v1/dashboard/brands', { params }),
@@ -169,6 +163,13 @@ export const tijaraAdminApi = {
   updateBrand: (id, payload, logo) => api.post(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}`, offerForm({ ...payload, _method: 'PUT' }, logo, 'logo_file'), formHeaders),
   toggleBrandStatus: (id) => api.patch(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}/toggle-status`),
   deleteBrand: (id) => api.delete(`/v1/dashboard/brands/${encodePathSegment(id, 'brand id')}`),
+  // Product add-ons (الإضافات الاختيارية): multipart like brands; the picture travels as image_file.
+  listAddons: (params = {}) => api.get('/v1/dashboard/addons', { params }),
+  getAddon: (id) => api.get(`/v1/dashboard/addons/${encodePathSegment(id, 'add-on id')}`),
+  createAddon: (payload, image) => api.post('/v1/dashboard/addons', offerForm(payload, image), formHeaders),
+  updateAddon: (id, payload, image) => api.post(`/v1/dashboard/addons/${encodePathSegment(id, 'add-on id')}`, offerForm({ ...payload, _method: 'PUT' }, image), formHeaders),
+  toggleAddonStatus: (id) => api.patch(`/v1/dashboard/addons/${encodePathSegment(id, 'add-on id')}/toggle-status`),
+  deleteAddon: (id) => api.delete(`/v1/dashboard/addons/${encodePathSegment(id, 'add-on id')}`),
   listOffers: (params = {}) => api.get('/v1/dashboard/offers', { params }),
   getOffer: (id) => api.get(`/v1/dashboard/offers/${encodePathSegment(id, 'offer id')}`),
   createOffer: (payload, image) => api.post('/v1/dashboard/offers', offerForm(payload, image), formHeaders),

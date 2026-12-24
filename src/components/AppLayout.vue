@@ -389,6 +389,7 @@ const menuLabelKeys = {
   'لوحة القيادة': 'admin.nav.dashboard',
   'أقسام المنتجات': 'admin.nav.categories',
   'العلامات التجارية': 'admin.nav.brands',
+  'الإضافات الاختيارية': 'admin.nav.addons',
   'المنتجات': 'admin.nav.products',
   'خصائص المنتجات': 'admin.nav.attributes',
   'تغذية المنتجات (Feeds)': 'admin.nav.feeds',
@@ -438,7 +439,6 @@ const menuLabelKeys = {
   'الشروط والأحكام': 'admin.nav.settings_terms',
   'شريط الأخبار': 'admin.nav.settings_newsbar',
   'المدونة': 'admin.nav.blog',
-  'قواعد الخصم': 'admin.nav.discount_rules',
   'صور الموقع': 'admin.nav.settings_site_images',
 };
 const localizeMenuLabel = (label) => t(menuLabelKeys[label] || label);
@@ -618,6 +618,11 @@ const allMenuItems = [
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>`,
   },
   {
+    route: '/admin/addons',
+    label: 'الإضافات الاختيارية',
+    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
+  },
+  {
     route: '/admin/inventory',
     label: 'إدارة المخزون',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/><path d="M6 18h12"/><path d="M6 14h12"/><rect x="6" y="10" width="12" height="12"/></svg>`,
@@ -656,11 +661,6 @@ const allMenuItems = [
     route: '/admin/offers',
     label: 'إدارة العروض',
     icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>`,
-  },
-  {
-    route: '/admin/discount-rules',
-    label: 'قواعد الخصم',
-    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
   },
   {
     route: '/admin/sliders',

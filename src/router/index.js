@@ -23,6 +23,7 @@ const routes = [
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/DashboardView.vue') },
       ...editorRoutes('categories', 'Categories', () => import('../views/CategoriesView.vue')),
       ...editorRoutes('brands', 'Brands', () => import('../views/BrandsView.vue')),
+      ...editorRoutes('addons', 'Addons', () => import('../views/AddonsView.vue')),
       // Attributes: the attribute form and the value form each have their own page.
       ...(() => {
         const attributesView = () => import('../views/AttributesView.vue');
@@ -53,7 +54,6 @@ const routes = [
       { path: 'coupons', redirect: '/admin/discounts' },
       ...editorRoutes('discounts', 'DiscountCodes', () => import('../views/DiscountsView.vue'), { view: true }),
       ...editorRoutes('offers', 'Offers', () => import('../views/OfferManagementView.vue')),
-      ...editorRoutes('discount-rules', 'DiscountRules', () => import('../views/DiscountRulesView.vue')),
       { path: 'promotions', redirect: '/admin/offers' },
       { path: 'payments', name: 'Payments', component: () => import('../views/PaymentsView.vue') },
       // Removed/unfinished pages (collector, driver notifications, bundles, dynamic pages, articles)

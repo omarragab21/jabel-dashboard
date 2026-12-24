@@ -23,7 +23,7 @@
 /** The keys the registry offers (GET /v1/dashboard/permissions/registry). */
 export const PERMISSION_KEYS = [
   'overview.view', 'products.view', 'orders.view', 'customers.view', 'users.view', 'categories.view', 'attributes.view',
-  'discounts.view', 'discount_codes.view', 'reports.view', 'offers.view', 'returns.view', 'reviews.view', 'contacts.view',
+  'discount_codes.view', 'reports.view', 'offers.view', 'returns.view', 'reviews.view', 'contacts.view',
   'settings.view', 'sliders.view', 'site_images.view', 'locations.view', 'new_paper_lines.view', 'blog.view', 'brands.view',
 ];
 
@@ -34,6 +34,8 @@ export const ROUTE_PERMISSIONS = [
   ['/admin/categories', ['categories.view']],
   ['/admin/brands', ['brands.view']],
   ['/admin/products', ['products.view']],
+  // Add-ons are part of the products module (the registry has no key of their own).
+  ['/admin/addons', ['products.view']],
   ['/admin/attributes', ['attributes.view']],
   // The stock screen lists products and reads the stock movements report.
   ['/admin/inventory', ['products.view', 'reports.view'], 'all'],
@@ -46,7 +48,6 @@ export const ROUTE_PERMISSIONS = [
   ['/admin/messages', ['contacts.view']],
   ['/admin/discounts', ['discount_codes.view']],
   ['/admin/offers', ['offers.view']],
-  ['/admin/discount-rules', ['discounts.view']],
   ['/admin/sliders', ['sliders.view']],
   ['/admin/blog', ['blog.view']],
   ['/admin/blog-categories', ['blog.view']],

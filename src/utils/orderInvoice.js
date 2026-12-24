@@ -22,6 +22,10 @@ const choiceLines = (product) => (product.choices || [])
   .map((choice) => (choice.options || []).map((option) => `${option.group}: ${option.name}`).join(' · '))
   .filter(Boolean);
 
+// Add-ons (gift wrapping...) and what the customer wrote with them, so whoever packs the order sees it.
+const addonLines = (product) => (product.addons || [])
+  .map((addon) => `+ ${addon.name}${addon.text ? `: «${addon.text}»` : ''}`);
+
 export const buildOrderInvoiceHtml = ({ order, locale = 'ar', currency = '', siteName = '', logo = '', statusText = '', paymentText = '' }) => {
   const isAr = locale !== 'en';
   const L = TEXT[isAr ? 'ar' : 'en'];
@@ -35,7 +39,7 @@ export const buildOrderInvoiceHtml = ({ order, locale = 'ar', currency = '', sit
     const quantity = Number(p.quantity) || 1;
     const unit = Number(p.price) || 0;
     return `<tr>
-      <td><div class="p-name">${e(p.name)}</div>${choiceLines(p).map((line) => `<div class="p-opt">${e(line)}</div>`).join('')}</td>
+      <td><div class="p-name">${e(p.name)}</div>${[...choiceLines(p), ...addonLines(p)].map((line) => `<div class="p-opt">${e(line)}</div>`).join('')}</td>
       <td class="num">${e(quantity)}</td>
       <td class="num">${money(unit)}</td>
       <td class="num">${money(unit * quantity)}</td>
@@ -79,7 +83,7 @@ export const buildOrderInvoiceHtml = ({ order, locale = 'ar', currency = '', sit
   <div class="head">
     <div>
       <h1>${e(L.title)}</h1>
-      <p>${e(L.order)}: <bdi dir="ltr">#${ref}</bdi></p>
+      <p>${e(L.order)}: <bdi dir="ltr" style="unicode-bidi:isolate;white-space:nowrap" data-testid="invoice-order-number">#${ref}</bdi></p>
       <p>${e(L.date)}: <bdi dir="ltr">${e([o.date, o.time].filter(Boolean).join(' '))}</bdi></p>
       ${statusText ? `<p>${e(L.status)}: ${e(statusText)}</p>` : ''}
     </div>

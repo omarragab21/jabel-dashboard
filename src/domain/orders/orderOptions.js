@@ -70,6 +70,34 @@ const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
  * Read from the item's `description`; older orders fall back to the notes block (`entries`).
  * Names come from the product's options in the language the order was fetched in, else as stored.
  */
+// A customer's note on an order line rides at the end of its description, after the options
+// ("Size: L | ملاحظة: gift wrap", or "ملاحظة: gift wrap" alone); see website domain/cart/cartNotes.js.
+const ITEM_NOTE_PART = /(?:^|\s*\|\s*)(?:ملاحظة|Note):\s*([\s\S]*)$/;
+/** The customer's note on an order item, or ''. */
+export const orderItemNote = (orderItem) => {
+  const text = typeof orderItem?.description === 'string' ? orderItem.description : '';
+  const match = text.match(ITEM_NOTE_PART);
+  return match ? match[1].trim() : '';
+};
+/**
+ * The add-ons of an order item (gift wrapping...), as the order API returns them in `items[].addons`:
+ * [{ id, name, unitPrice, total, text }] — text is what the customer wrote (a gift message), '' when none.
+ */
+export const orderItemAddons = (orderItem) => (Array.isArray(orderItem?.addons) ? orderItem.addons : [])
+  .filter((addon) => addon && (addon.addon_name || addon.name))
+  .map((addon, index) => {
+    const name = addon.addon_name ?? addon.name;
+    const unitPrice = Number(addon.unit_price_impact ?? 0) || 0;
+    return {
+      id: addon.id ?? addon.addon_id ?? index,
+      name: typeof name === 'object' ? (name.ar || name.en || '') : String(name),
+      unitPrice,
+      total: Number(addon.total_price_impact ?? unitPrice * (Number(orderItem.quantity) || 1)) || 0,
+      text: String(addon.input_value ?? '').trim(),
+    };
+  });
+const withoutItemNote = (text) => String(text ?? '').replace(ITEM_NOTE_PART, '').trim();
+
 export const orderItemChoices = (orderItem, entries = [], lang = '') => {
   const productId = Number(orderItem?.product_id ?? orderItem?.product?.id);
   const productOptions = orderItem?.product?.options ?? orderItem?.options;
@@ -92,7 +120,7 @@ export const orderItemChoices = (orderItem, entries = [], lang = '') => {
   // The API keeps the chosen variant as plain text on the item ("Pack Size: 30 ml, Colour: Black") and as
   // `variant_details`; read whichever is there so the admin sees which variant to pack.
   const variantDetails = Array.isArray(orderItem?.variant_details) ? orderItem.variant_details : [];
-  const text = typeof orderItem?.description === 'string' ? orderItem.description.trim() : '';
+  const text = withoutItemNote(typeof orderItem?.description === 'string' ? orderItem.description : '');
   const fromText = text && text !== '-'
     ? text.split(', ').map((part) => {
       const at = part.indexOf(': ');

@@ -295,6 +295,26 @@
               </div>
             </div>
 
+            <!-- Add-ons the customer can choose with this product (e.g. gift wrapping); saved on every variant. -->
+            <div class="form-group addons-box" data-testid="product-addons">
+              <label class="form-label">{{ tx('الإضافات المتاحة للعميل', 'Add-ons the customer can choose') }}</label>
+              <small class="featured-hint">{{ tx('مثل «تغليف كهدية». يراها العميل في صفحة المنتج ويُضاف سعرها لكل قطعة. تنطبق على كل متغيرات المنتج.', 'Such as “Gift wrapping”. The customer sees them on the product page and their price is added per unit. They apply to every variant of the product.') }}</small>
+              <p v-if="addonOptionsLoading" class="addons-empty">{{ tx('جاري تحميل الإضافات...', 'Loading add-ons...') }}</p>
+              <p v-else-if="!addonChoices.length" class="addons-empty" data-testid="product-addons-empty">
+                {{ tx('لا توجد إضافات بعد.', 'There are no add-ons yet.') }}
+                <router-link v-if="can('/admin/addons')" to="/admin/addons/new">{{ tx('أضف إضافة', 'Add one') }}</router-link>
+              </p>
+              <div v-else class="addons-chips">
+                <label v-for="addon in addonChoices" :key="addon.id" class="addon-chip" :class="{ checked: form.addon_ids.includes(String(addon.id)), off: !addon.is_active }" data-testid="product-addon-option">
+                  <input type="checkbox" :value="String(addon.id)" v-model="form.addon_ids" />
+                  <span class="addon-chip-name">{{ addonName(addon) }}</span>
+                  <span class="addon-chip-price" dir="ltr">{{ addonPriceLabel(addon, tx) }}</span>
+                  <span v-if="!addon.is_active" class="addon-chip-off">{{ tx('غير نشطة', 'Inactive') }}</span>
+                </label>
+              </div>
+              <small v-if="isEdit && addonVariantsDiffer" class="addons-warn" data-testid="product-addons-differ">{{ tx('متغيرات هذا المنتج عليها إضافات مختلفة. عند تغيير الاختيار تُحفظ نفس الإضافات على كل المتغيرات.', 'The variants of this product carry different add-ons. Changing the choice saves the same add-ons on every variant.') }}</small>
+            </div>
+
             <div class="form-row">
               <div class="form-group half-width">
                 <label class="form-label">{{ tx('الحالة', 'Status') }}</label>
@@ -613,6 +633,23 @@
       </div>
     </div>
 
+    <!-- Bulk: link an add-on (e.g. gift wrapping) to the selected products, or take it off them -->
+    <div class="modal-overlay" v-if="bulkAddonPicker.open" @click.self="closeBulkAddonPicker(null)" data-testid="bulk-addon-dialog">
+      <div class="modal-content bulk-category-box" role="dialog" aria-modal="true">
+        <h3 class="bulk-category-title">{{ bulkAddonPicker.attach ? tx('ربط إضافة بالمنتجات المحددة', 'Link an add-on to the selected products') : tx('إزالة إضافة من المنتجات المحددة', 'Remove an add-on from the selected products') }}</h3>
+        <p v-if="addonOptionsLoading" class="addons-empty">{{ tx('جاري تحميل الإضافات...', 'Loading add-ons...') }}</p>
+        <select v-else v-model="bulkAddonPicker.value" class="form-select" data-testid="bulk-addon-select">
+          <option value="">{{ tx('اختر الإضافة', 'Choose an add-on') }}</option>
+          <option v-for="addon in addonOptions" :key="addon.id" :value="String(addon.id)">{{ addonName(addon) }} ({{ addonPriceLabel(addon, tx) }})</option>
+        </select>
+        <small class="featured-hint">{{ tx('تنطبق على كل متغيرات كل منتج محدد.', 'Applies to every variant of each selected product.') }}</small>
+        <div class="bulk-category-footer">
+          <button type="button" class="btn-cancel bulk-category-btn" @click="closeBulkAddonPicker(null)">{{ tx('إلغاء', 'Cancel') }}</button>
+          <button type="button" class="add-btn bulk-category-btn" :disabled="!bulkAddonPicker.value" data-testid="bulk-addon-confirm" @click="closeBulkAddonPicker(bulkAddonPicker.value)">{{ bulkAddonPicker.attach ? tx('ربط', 'Link') : tx('إزالة', 'Remove') }}</button>
+        </div>
+      </div>
+    </div>
+
     <!-- View Modal Details -->
     <div class="modal-overlay" v-if="showViewModal" @click.self="showViewModal = false;">
       <div class="modal-content view-content no-padding-top">
@@ -759,6 +796,8 @@ import { hasText } from '../utils/bilingualText';
 import { useAdminText } from '../composables/useAdminText';
 import adminCatalogService from '../application/adminCatalogService';
 import { PRODUCT_IMAGE_PLACEHOLDER, productCategoryName, toLines, toProductPayload, validateProductImages } from '../domain/catalog/adminCatalog';
+import { addonLabel } from '../domain/addons/addons';
+import { addonIdsValue, addonPriceLabel, productAddonIds, variantAddonMap, variantAddonUpdates, variantsDiffer, withAddon } from '../domain/addons/productAddons';
 import { loadSavedProductTabs } from '../services/productTabs';
 import { sourceTitle } from '../domain/productTabs';
 import { dedupeColorOptions, isColorAttribute, normalizeProductAttributes } from '../utils/productAttributes';
@@ -977,6 +1016,27 @@ const variantsLoading = ref(false);
 const variantsLoadError = ref(false);
 // Ids of the saved variants when the edit page opened: the ones missing at save time are deleted.
 const originalVariantIds = ref([]);
+// Add-ons (e.g. gift wrapping) the admin can tick on the product, and what each saved variant carries.
+const addonOptions = ref([]);
+const addonOptionsLoading = ref(false);
+const variantAddons = ref({});
+let addonsWhenOpened = [];
+const sameAddonSet = (a = [], b = []) => a.length === b.length && a.every((id) => b.map(String).includes(String(id)));
+const addonVariantsDiffer = computed(() => variantsDiffer(variantAddons.value));
+// Active add-ons, plus any inactive one the product still carries (so it can be unticked).
+const addonChoices = computed(() => addonOptions.value.filter((addon) => addon.is_active || form.value.addon_ids.includes(String(addon.id))));
+const addonName = (addon) => addonLabel(addon, locale.value === 'en' ? 'en' : 'ar');
+const loadAddonOptions = async () => {
+  if (addonOptions.value.length || addonOptionsLoading.value) return;
+  addonOptionsLoading.value = true;
+  try {
+    addonOptions.value = await adminCatalogService.listAddons();
+  } catch (error) {
+    console.error('Failed to load the add-ons', error);
+  } finally {
+    addonOptionsLoading.value = false;
+  }
+};
 // Price and stock live on the variants (not in the info tab) when the product has variants. When editing, the
 // variant saved with the product itself (its own id) must be one of the rows.
 const hasVariants = computed(() => {
@@ -1044,6 +1104,7 @@ const form = ref({
   category_id: '',
   subcategory_id: '',
   brand_id: '',
+  addon_ids: [],
   features_ar: '',
   features_en: '',
   tips_ar: '',
@@ -1326,6 +1387,9 @@ const openAddModal = () => {
   customColorName.value = '';
   customColorHex.value = '#111827';
   customSizeInput.value = '';
+  addonsWhenOpened = [];
+  variantAddons.value = {};
+  loadAddonOptions();
   
   const selAttr = {};
   const custAttr = {};
@@ -1341,7 +1405,7 @@ const openAddModal = () => {
 
   form.value = {
     name_ar: '', name_en: '', description_ar: '', description_en: '', price: '', discount: '', quantity: '', is_active: true, is_featured: false,
-    category_id: '', subcategory_id: '', brand_id: '',
+    category_id: '', subcategory_id: '', brand_id: '', addon_ids: [],
     features_ar: '', features_en: '',
     tips_ar: '', tips_en: '',
     shipping_info_ar: '', shipping_info_en: '',
@@ -1377,6 +1441,7 @@ const loadEditVariants = async (productId) => {
     })));
     variantState.value = { ...newVariantState(), ...stateFromVariants(variants, index, attributesList.value.map((attribute) => attribute.id)) };
     originalVariantIds.value = variants.map((variant) => variant.id);
+    variantAddons.value = variantAddonMap(variants);
   } catch (error) {
     if (run === variantLoadRun) variantsLoadError.value = true;
     console.error('Failed to load the product variants', error);
@@ -1508,6 +1573,7 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
     category_id: catId,
     subcategory_id: subcatId,
     brand_id: prod.brand_id ? String(prod.brand_id) : '',
+    addon_ids: productAddonIds(prod),
     features_ar: (prod.features_i18n && typeof prod.features_i18n === 'object' ? (prod.features_i18n.ar ?? prod.features) : prod.features) || '',
     features_en: (prod.features_i18n && typeof prod.features_i18n === 'object' ? (prod.features_i18n.en ?? '') : ''),
     tips_ar: (prod.tips_i18n && typeof prod.tips_i18n === 'object' ? (prod.tips_i18n.ar ?? prod.tips) : prod.tips) || '',
@@ -1524,6 +1590,10 @@ const openEditModal = (prod, { duplicate = false } = {}) => {
     selectedAttributes: selAttr,
   };
   activeWhenOpened = form.value.is_active;
+  // A copy is a new product: its add-ons are sent with it. An edit only writes them when the admin changes them.
+  addonsWhenOpened = duplicate ? [] : [...form.value.addon_ids];
+  variantAddons.value = {};
+  loadAddonOptions();
   showFormModal.value = true;
   // A copy starts without variants (only the main product is copied); an edit loads the saved ones.
   if (duplicate) { variantLoadRun += 1; variantState.value = newVariantState(); resetVariantsMode(); variantsLoading.value = false; } else loadEditVariants(prod.id);
@@ -1867,6 +1937,26 @@ const submitForm = async () => {
     payload.price = Number(anchorRow.price);
   }
 
+  // Add-ons: a new product sends its choice with every variant; an edit writes it only when the admin changed it,
+  // then brings every other variant to the same list.
+  const addonChoice = addonIdsValue(form.value.addon_ids);
+  const addonsChanged = isEdit.value && !sameAddonSet(form.value.addon_ids, addonsWhenOpened);
+  if (!isEdit.value && addonChoice !== '') {
+    payload.addon_ids = addonChoice;
+    (variantPlan?.others || []).forEach((extra) => { extra.payload.addon_ids = addonChoice; });
+  }
+  if (addonsChanged) {
+    payload.addon_ids = addonChoice;
+    if (editPlan) {
+      const pending = new Set(variantAddonUpdates(form.value.addon_ids, variantAddons.value, { anchorId: editingId.value, deletedIds: editPlan.deletes }));
+      editPlan.updates.forEach((item) => {
+        if (pending.delete(String(item.id))) item.payload = { ...item.payload, addon_ids: addonChoice };
+      });
+      pending.forEach((id) => editPlan.updates.push({ id, label: `#${id}`, payload: { addon_ids: addonChoice }, files: [] }));
+    }
+  }
+  if (isEdit.value && editPlan && addonChoice !== '') editPlan.creates.forEach((item) => { item.payload.addon_ids = addonChoice; });
+
   // Variants that are no longer in the list are deleted for good: ask first.
   if (editPlan?.deletes.length) {
     const names = editPlan.deletes.map((id) => {
@@ -2017,6 +2107,32 @@ const askBulkCategory = () => new Promise((resolve) => {
   bulkCategoryPicker.value = { open: true, value: '' };
 });
 const refreshAfterBulk = () => { fetchProducts(); fetchStats(); };
+// Add-ons in bulk: the API has no bulk action for them, so each product's variants are updated one by one.
+const bulkAddonPicker = ref({ open: false, value: '', attach: true });
+let bulkAddonResolve = null;
+let bulkAddonId = null;
+const closeBulkAddonPicker = (value) => {
+  bulkAddonPicker.value.open = false;
+  const resolve = bulkAddonResolve;
+  bulkAddonResolve = null;
+  if (resolve) resolve(value);
+};
+const askBulkAddon = (attach) => new Promise((resolve) => {
+  bulkAddonResolve = resolve;
+  bulkAddonPicker.value = { open: true, value: '', attach };
+  loadAddonOptions();
+});
+const bulkAddonEach = (attach) => async (row) => {
+  const variants = await adminCatalogService.listVariants(row.id);
+  const list = Array.isArray(variants) && variants.length ? variants : [{ id: row.id, is_main: true, addons: row.addons }];
+  const productId = list.find((variant) => variant.is_main)?.id ?? row.id;
+  for (const variant of list) {
+    const current = productAddonIds(variant);
+    const next = withAddon(current, bulkAddonId, attach);
+    if (next.length === current.length && next.every((id) => current.includes(id))) continue;
+    await adminCatalogService.updateVariant(productId, variant.id, { addon_ids: addonIdsValue(next) });
+  }
+};
 const bulkProducts = (action) => (rows, inputs) => adminCatalogService.bulkProductAction(action, rows.map((p) => p.id), inputs);
 const bulkActions = computed(() => [
   { key: 'activate', label: tx('تفعيل', 'Activate'), icon: 'check', applies: (p) => !isActiveProduct(p),
@@ -2041,6 +2157,20 @@ const bulkActions = computed(() => [
     all: bulkProducts('change_brand'), done: refreshAfterBulk, success: (n) => tx(`تم تعيين العلامة لـ ${n} منتج`, `Brand set for ${n} products`) },
   { key: 'remove_brand', label: tx('إزالة العلامة', 'Remove brand'), icon: 'ban', applies: (p) => Boolean(p.brand_id),
     all: bulkProducts('remove_brand'), done: refreshAfterBulk, success: (n) => tx(`تمت إزالة العلامة من ${n} منتج`, `Brand removed from ${n} products`) },
+  { key: 'link_addon', label: tx('ربط إضافة', 'Link add-on'), icon: 'check',
+    prepare: async () => {
+      const addonId = await askBulkAddon(true);
+      bulkAddonId = addonId;
+      return addonId ? { addon_id: addonId } : null;
+    },
+    each: bulkAddonEach(true), done: refreshAfterBulk, success: (n) => tx(`تم ربط الإضافة بـ ${n} منتج`, `Add-on linked to ${n} products`) },
+  { key: 'unlink_addon', label: tx('إزالة إضافة', 'Remove add-on'), icon: 'ban',
+    prepare: async () => {
+      const addonId = await askBulkAddon(false);
+      bulkAddonId = addonId;
+      return addonId ? { addon_id: addonId } : null;
+    },
+    each: bulkAddonEach(false), done: refreshAfterBulk, success: (n) => tx(`تمت إزالة الإضافة من ${n} منتج`, `Add-on removed from ${n} products`) },
   { key: 'delete', label: tx('حذف', 'Delete'), icon: 'trash', tone: 'danger',
     confirm: (rows) => tx(
       `سيتم حذف ${rows.length} منتج نهائيًا. المنتجات المرتبطة بطلبات سابقة سيتم تعطيلها وإخفاؤها من المتجر بدلاً من حذفها.`,
@@ -2632,4 +2762,15 @@ watch(() => route.fullPath, () => {
   .filters-columns :deep(.col-picker) { width: 100%; }
   .filters-columns :deep(.col-btn) { width: 100%; justify-content: center; }
 }
+.addons-box { display: flex; flex-direction: column; gap: 0.5rem; }
+.addons-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.addon-chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #374151; }
+.addon-chip.checked { border-color: #660033; background: #fdf2f7; color: #660033; }
+.addon-chip input { accent-color: #660033; }
+.addon-chip-price { font-size: 0.78rem; color: #6b7280; font-weight: 700; }
+.addon-chip.off { opacity: 0.75; }
+.addon-chip-off { font-size: 0.72rem; color: #b45309; }
+.addons-empty { margin: 0; font-size: 0.85rem; color: #6b7280; }
+.addons-empty a { color: #660033; font-weight: 700; margin-inline-start: 0.35rem; }
+.addons-warn { color: #b45309; }
 </style>

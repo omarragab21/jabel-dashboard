@@ -155,7 +155,7 @@ const localDateTime = (iso) => {
 };
 
 import { resolveAssetUrl, sanitizeAssetUrl } from '../../utils/adminSecurity.js';
-import { orderItemChoices, parseCancelReason, parseOrderOptions, stripOrderOptions, withCancelReason } from './orderOptions.js';
+import { orderItemAddons, orderItemChoices, orderItemNote, parseCancelReason, parseOrderOptions, stripOrderOptions, withCancelReason } from './orderOptions.js';
 
 // The orders endpoint returns /storage/… (HTTP 403) while the same file is
 // served at /public/storage/… (the form the products endpoint already uses).
@@ -227,7 +227,7 @@ export const toOrder = (raw) => {
     cancellationReason: firstFilled(order[CANCEL_REASON_FIELD], order.cancel_reason, order.cancelled_reason, parseCancelReason(order.notes)),
     hasChosenOptions: optionEntries.length > 0 || items.some((item) => (Array.isArray(item?.description?.choices) && item.description.choices.length > 0) || (Array.isArray(item?.variant_details) && item.variant_details.length > 0) || (typeof item?.description === 'string' && item.description.trim() !== '' && item.description.trim() !== '-')),
     products: Array.isArray(order.items)
-      ? order.items.map((item) => ({ ...toOrderProduct(item), choices: orderItemChoices(item, optionEntries) }))
+      ? order.items.map((item) => ({ ...toOrderProduct(item), choices: orderItemChoices(item, optionEntries), note: orderItemNote(item), addons: orderItemAddons(item) }))
       : [],
     subtotal: money(order.subtotal),
     discount: money(order.discount),

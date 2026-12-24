@@ -224,7 +224,7 @@ const ICONS = {
 }
 .bulk-count { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; font-weight: 700; color: #374151; padding-inline-end: 0.8rem; border-inline-end: 1px solid #f1f5f9; }
 .bulk-count-num { min-width: 26px; height: 26px; padding: 0 0.45rem; border-radius: 999px; background: #660033; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.bulk-clear { width: 26px; height: 26px; border-radius: 8px; border: none; background: #f8fafc; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.bulk-clear { width: 34px; height: 34px; min-width: 34px; border-radius: 8px; border: none; background: #f8fafc; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, color 0.15s; }
 .bulk-clear:hover { background: #fef2f2; color: #dc2626; }
 .bulk-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
 .bulk-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.8rem; border: 1px solid #e5e7eb; border-radius: 9px; background: #fff; color: #374151; font-family: inherit; font-weight: 700; font-size: 0.8rem; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; white-space: nowrap; }

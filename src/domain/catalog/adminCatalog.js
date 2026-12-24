@@ -311,12 +311,8 @@ const orderField = (value) => (value === undefined || value === null || value ==
 
 export const toDiscountPayload = (form) => ({
   code: String(form.code || '').trim(),
-  // A code either follows a saved discount rule (discount_id) or carries its own type and value.
-  ...(form.discount_id ? { discount_id: Number(form.discount_id) } : {
-    ...('discount_id' in form ? { discount_id: null } : {}),
-    type: form.type || 'percentage',
-    value: Number(form.value || 0),
-  }),
+  type: form.type || 'percentage',
+  value: Number(form.value || 0),
   minimum_amount: optionalNumber(form.min_order_value ?? form.minimum_amount),
   // The cap only applies to percentage codes; a value left over after switching
   // the type to fixed would otherwise cap the fixed discount on the store.

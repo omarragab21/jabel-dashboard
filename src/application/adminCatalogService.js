@@ -10,8 +10,9 @@ import {
   toDiscountCode,
   toProduct,
 } from '../domain/catalog/adminCatalog';
-import { toDiscountRule, toOffer } from '../domain/offers/offers';
+import { toOffer } from '../domain/offers/offers';
 import { toBrand } from '../domain/brands/brands';
+import { toAddon } from '../domain/addons/addons';
 import { couponAnnouncement } from '../domain/notifications/couponNotice';
 
 // Tells everyone (site + dashboard) through Firestore. Loaded on demand and never allowed to break the save.
@@ -108,6 +109,13 @@ export const adminCatalogService = {
   createBrand: (payload, logo = null) => mapData(() => tijaraAdminApi.createBrand(payload, logo), toBrand),
   updateBrand: (id, payload, logo = null) => mapData(() => tijaraAdminApi.updateBrand(id, payload, logo), toBrand),
   toggleBrandStatus: (id) => tijaraAdminApi.toggleBrandStatus(id),
+  // Add-ons: every page of the list, and the single add-on calls.
+  listAddons: (params = {}) => mapList(tijaraAdminApi.listAddons, toAddon, { per_page: 100, ...params }),
+  getAddon: (id) => mapData(() => tijaraAdminApi.getAddon(id), toAddon),
+  createAddon: (payload, image = null) => mapData(() => tijaraAdminApi.createAddon(payload, image), toAddon),
+  updateAddon: (id, payload, image = null) => mapData(() => tijaraAdminApi.updateAddon(id, payload, image), toAddon),
+  toggleAddonStatus: (id) => tijaraAdminApi.toggleAddonStatus(id),
+  deleteAddon: (id) => tijaraAdminApi.deleteAddon(id),
   deleteBrand: (id) => tijaraAdminApi.deleteBrand(id),
   listOffers: (params = {}) => mapList(tijaraAdminApi.listOffers, toOffer, params),
   // The list may not carry the offer's products, so the edit form reads the offer itself.
@@ -132,12 +140,6 @@ export const adminCatalogService = {
   attachOfferProducts: (id, productIds) => tijaraAdminApi.attachOfferProducts(id, [...new Set(productIds.map(Number))]),
   detachOfferProducts: (id, productIds) => tijaraAdminApi.detachOfferProducts(id, [...new Set(productIds.map(Number))]),
 
-  // قواعد الخصم
-  listDiscountRules: (params = {}) => mapList(tijaraAdminApi.listDiscounts, toDiscountRule, params),
-  createDiscountRule: (payload) => tijaraAdminApi.createDiscount(payload),
-  updateDiscountRule: (id, payload) => tijaraAdminApi.updateDiscount(id, payload),
-  toggleDiscountRule: (id) => tijaraAdminApi.toggleDiscountStatus(id),
-  deleteDiscountRule: (id) => tijaraAdminApi.deleteDiscount(id),
 };
 
 export default adminCatalogService;

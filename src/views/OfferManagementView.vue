@@ -149,9 +149,11 @@
               <td>{{ formatDate(offer.start_date) }}</td>
               <td>{{ formatDate(offer.end_date) }}</td>
               <td>
-                <div class="usage-cell" data-testid="offer-usage">
-                  <strong>{{ offer.total_uses }}</strong>
-                  <small>{{ offer.max_uses ? `${tx('من', 'of')} ${offer.max_uses}` : tx('بلا حد', 'no limit') }}</small>
+                <div class="usage" data-testid="offer-usage">
+                  <div class="usage-bar-bg" v-if="offer.max_uses">
+                    <div class="usage-bar-fill" :style="{ width: usagePercent(offer) + '%' }"></div>
+                  </div>
+                  <span class="usage-text">{{ offer.total_uses || 0 }}<template v-if="offer.max_uses">/{{ offer.max_uses }}</template></span>
                 </div>
               </td>
               <td><span :class="['status-badge-table', offer.status]" data-testid="offer-status">{{ formatStatus(offer.status) }}</span></td>
@@ -216,7 +218,8 @@
 
         <div v-if="editingOffer" class="usage-box" data-testid="offer-usage-info">
           <strong>{{ tx('الاستخدامات', 'Usage') }}</strong>
-          <span>{{ editingOffer.total_uses }}{{ editingOffer.max_uses ? ` / ${editingOffer.max_uses}` : '' }}</span>
+          <div class="usage-bar-bg" v-if="editingOffer.max_uses"><div class="usage-bar-fill" :style="{ width: usagePercent(editingOffer) + '%' }"></div></div>
+          <span class="usage-text">{{ editingOffer.total_uses || 0 }}<template v-if="editingOffer.max_uses">/{{ editingOffer.max_uses }}</template></span>
         </div>
         <form @submit.prevent="saveOffer" class="offer-form" novalidate>
           <div class="form-section">
@@ -276,52 +279,36 @@
           <div v-if="usesDiscount(form.offer_type)" class="form-section rule-box" data-testid="offer-discount-box">
             <label class="form-label">{{ tx('الخصم', 'Discount') }} <span class="req">*</span></label>
             <div class="pricing-mode-toggle" role="radiogroup">
-              <button type="button" class="mode-btn" role="radio" :aria-checked="form.rule_source === 'new'" :class="{ active: form.rule_source === 'new' }" data-testid="rule-new" @click="form.rule_source = 'new'">{{ tx('قيمة لهذا العرض', 'A value for this offer') }}</button>
-              <button type="button" class="mode-btn" role="radio" :aria-checked="form.rule_source === 'saved'" :class="{ active: form.rule_source === 'saved' }" data-testid="rule-saved" @click="form.rule_source = 'saved'">{{ tx('قاعدة خصم محفوظة', 'A saved discount rule') }}</button>
+              <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'percentage'" :class="{ active: form.type === 'percentage' }" data-testid="type-percentage" @click="form.type = 'percentage'">{{ tx('نسبة مئوية %', 'Percentage %') }}</button>
+              <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'fixed'" :class="{ active: form.type === 'fixed' }" data-testid="type-fixed" @click="form.type = 'fixed'">{{ tx('مبلغ ثابت', 'Fixed amount') }}</button>
             </div>
-
-            <template v-if="form.rule_source === 'saved'">
-              <select v-model="form.discount_id" :class="['form-control', { invalid: errors.discount_id }]" data-testid="offer-rule-select">
-                <option value="">{{ tx('اختر قاعدة...', 'Choose a rule...') }}</option>
-                <option v-for="rule in rules" :key="rule.id" :value="String(rule.id)">#{{ rule.id }} · {{ ruleText(rule) }}</option>
-              </select>
-              <span v-if="errors.discount_id" class="field-error" data-testid="err-rule">{{ tx('اختر قاعدة خصم', 'Choose a discount rule') }}</span>
-              <router-link to="/admin/discount-rules" class="rule-link">{{ tx('إدارة قواعد الخصم', 'Manage discount rules') }}</router-link>
-            </template>
-
-            <template v-else>
-              <div class="pricing-mode-toggle" role="radiogroup">
-                <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'percentage'" :class="{ active: form.type === 'percentage' }" data-testid="type-percentage" @click="form.type = 'percentage'">{{ tx('نسبة مئوية %', 'Percentage %') }}</button>
-                <button type="button" class="mode-btn" role="radio" :aria-checked="form.type === 'fixed'" :class="{ active: form.type === 'fixed' }" data-testid="type-fixed" @click="form.type = 'fixed'">{{ tx('مبلغ ثابت', 'Fixed amount') }}</button>
+            <div class="form-grid" :class="{ three: form.type === 'percentage' }">
+              <div class="form-group">
+                <label class="form-label">{{ form.type === 'fixed' ? tx('مبلغ الخصم', 'Amount off') : tx('نسبة الخصم', 'Percent off') }}</label>
+                <div class="input-suffix">
+                  <input type="number" inputmode="decimal" step="any" min="0" v-model="form.value" :class="['form-control', 'no-spin', { invalid: errors.value }]" :placeholder="form.type === 'fixed' ? '10' : '25'" data-testid="offer-value-input" @wheel="$event.target.blur()" />
+                  <span class="suffix">{{ form.type === 'fixed' ? cur : '%' }}</span>
+                </div>
+                <span v-if="errors.value === 'required'" class="field-error" data-testid="err-value">{{ tx('اكتب قيمة أكبر من صفر', 'Enter a value above zero') }}</span>
+                <span v-else-if="errors.value === 'too_high'" class="field-error" data-testid="err-value">{{ tx('النسبة لا يمكن أن تزيد عن 100%', 'The percentage cannot be more than 100%') }}</span>
               </div>
-              <div class="form-grid" :class="{ three: form.type === 'percentage' }">
-                <div class="form-group">
-                  <label class="form-label">{{ form.type === 'fixed' ? tx('مبلغ الخصم', 'Amount off') : tx('نسبة الخصم', 'Percent off') }}</label>
-                  <div class="input-suffix">
-                    <input type="number" inputmode="decimal" step="any" min="0" v-model="form.value" :class="['form-control', 'no-spin', { invalid: errors.value }]" :placeholder="form.type === 'fixed' ? '10' : '25'" data-testid="offer-value-input" @wheel="$event.target.blur()" />
-                    <span class="suffix">{{ form.type === 'fixed' ? cur : '%' }}</span>
-                  </div>
-                  <span v-if="errors.value === 'required'" class="field-error" data-testid="err-value">{{ tx('اكتب قيمة أكبر من صفر', 'Enter a value above zero') }}</span>
-                  <span v-else-if="errors.value === 'too_high'" class="field-error" data-testid="err-value">{{ tx('النسبة لا يمكن أن تزيد عن 100%', 'The percentage cannot be more than 100%') }}</span>
+              <div v-if="form.type === 'percentage'" class="form-group">
+                <label class="form-label">{{ tx('أقصى خصم (اختياري)', 'Maximum discount (optional)') }}</label>
+                <div class="input-suffix">
+                  <input type="number" step="any" min="0" v-model="form.max_discount_amount" :class="['form-control', 'no-spin', { invalid: errors.max_discount_amount }]" data-testid="offer-max-discount" @wheel="$event.target.blur()" />
+                  <span class="suffix">{{ cur }}</span>
                 </div>
-                <div v-if="form.type === 'percentage'" class="form-group">
-                  <label class="form-label">{{ tx('أقصى خصم (اختياري)', 'Maximum discount (optional)') }}</label>
-                  <div class="input-suffix">
-                    <input type="number" step="any" min="0" v-model="form.max_discount_amount" :class="['form-control', 'no-spin', { invalid: errors.max_discount_amount }]" data-testid="offer-max-discount" @wheel="$event.target.blur()" />
-                    <span class="suffix">{{ cur }}</span>
-                  </div>
-                  <span v-if="errors.max_discount_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">{{ tx('أقل قيمة للطلب (اختياري)', 'Minimum order (optional)') }}</label>
-                  <div class="input-suffix">
-                    <input type="number" step="any" min="0" v-model="form.min_order_amount" :class="['form-control', 'no-spin', { invalid: errors.min_order_amount }]" data-testid="offer-min-order" @wheel="$event.target.blur()" />
-                    <span class="suffix">{{ cur }}</span>
-                  </div>
-                  <span v-if="errors.min_order_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
-                </div>
+                <span v-if="errors.max_discount_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
               </div>
-            </template>
+              <div class="form-group">
+                <label class="form-label">{{ tx('أقل قيمة للطلب (اختياري)', 'Minimum order (optional)') }}</label>
+                <div class="input-suffix">
+                  <input type="number" step="any" min="0" v-model="form.min_order_amount" :class="['form-control', 'no-spin', { invalid: errors.min_order_amount }]" data-testid="offer-min-order" @wheel="$event.target.blur()" />
+                  <span class="suffix">{{ cur }}</span>
+                </div>
+                <span v-if="errors.min_order_amount" class="field-error">{{ tx('لا يمكن أن يكون سالبًا', 'Cannot be negative') }}</span>
+              </div>
+            </div>
           </div>
 
           <div v-if="usesBuyGet(form.offer_type)" class="form-section rule-box" data-testid="offer-buyget-box">
@@ -390,9 +377,9 @@
               <span v-if="errors.end_date" class="field-error" data-testid="err-end">{{ tx('تاريخ النهاية قبل تاريخ البداية', 'The end date is before the start date') }}</span>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ tx('أقصى عدد استخدام (اختياري)', 'Total uses limit (optional)') }}</label>
-              <input type="number" step="1" min="1" v-model="form.max_uses" :class="['form-control', 'no-spin', { invalid: errors.max_uses }]" data-testid="offer-max-uses" @wheel="$event.target.blur()" />
-              <span v-if="errors.max_uses" class="field-error">{{ tx('عدد صحيح من 1', 'A whole number from 1') }}</span>
+              <label class="form-label">{{ tx('الحد الأقصى للاستخدام', 'Maximum uses') }} <span class="req">*</span></label>
+              <input type="number" step="1" min="1" v-model="form.max_uses" :class="['form-control', 'no-spin', { invalid: errors.max_uses }]" required data-testid="offer-max-uses" @wheel="$event.target.blur()" />
+              <span v-if="errors.max_uses" class="field-error" data-testid="err-max-uses">{{ tx('اكتب عددًا صحيحًا من 1', 'Enter a whole number from 1') }}</span>
             </div>
             <div class="form-group">
               <label class="form-label">{{ tx('أقصى استخدام لكل عميل (اختياري)', 'Uses per customer (optional)') }}</label>
@@ -443,7 +430,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useAdminText } from '../composables/useAdminText';
 import adminCatalogService from '../application/adminCatalogService';
 import {
-  catalogProductIds, emptyOfferForm, offerDealLabel, offerFormFrom, ruleLabel, toOfferPayload, usesBuyGet, usesDiscount, validateOfferForm,
+  catalogProductIds, emptyOfferForm, offerDealLabel, offerFormFrom, toOfferPayload, usesBuyGet, usesDiscount, validateOfferForm,
 } from '../domain/offers/offers';
 import ImageCropModal from '../components/ImageCropModal.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
@@ -471,7 +458,6 @@ const loadFailed = ref(false);
 const saving = ref(false);
 const togglingId = ref(null);
 const deletingId = ref(null);
-const rules = ref([]);
 // The offer being edited, as the API returned it (to keep a rule that did not change).
 const original = ref(null);
 const showModal = ref(false);
@@ -548,7 +534,8 @@ const formatDate = (value) => (value ? String(value).slice(0, 10) : '—');
 const lang = computed(() => (locale.value === 'en' ? 'en' : 'ar'));
 const displayName = (offer) => offer.name_i18n?.[lang.value] || offer.name_i18n?.ar || offer.name_i18n?.en || offer.name || `${tx('عرض', 'Offer')} #${offer.id}`;
 const dealLabel = (offer) => offerDealLabel(offer, { currency: cur.value, lang: lang.value });
-const ruleText = (rule) => `${ruleLabel(rule, cur.value)}${rule.is_active ? '' : ` (${tx('متوقفة', 'off')})`}`;
+// Same look as the discount codes list: a bar plus used/limit.
+const usagePercent = (offer) => (offer.max_uses ? Math.min(100, Math.round(((offer.total_uses || 0) / offer.max_uses) * 100)) : 0);
 const TYPE_LABELS = { discount: ['خصم', 'Discount'], bundle: ['اشترِ واحصل', 'Buy & get'], combined: ['خصم + هدية', 'Discount + free'] };
 const typeLabel = (type) => tx(...(TYPE_LABELS[type] || TYPE_LABELS.discount));
 const typeCards = computed(() => [
@@ -626,16 +613,11 @@ const fetchOffers = async ({ silent = false, strict = false } = {}) => {
 const fetchProducts = async () => {
   try { products.value = await adminCatalogService.listAllProducts({ per_page: 100 }); } catch { products.value = []; }
 };
-// The saved rules an offer can use (an admin without the discount-rules permission just sees an empty list).
-const fetchRules = async () => {
-  try { rules.value = await adminCatalogService.listDiscountRules({ per_page: 100 }); } catch { rules.value = []; }
-};
 
 const openCreate = () => {
   editingId.value = null;
   original.value = null;
   form.value = emptyOfferForm();
-  fetchRules();
   imageFile.value = null;
   imagePreview.value = null;
   submitted.value = false;
@@ -651,7 +633,6 @@ const openEdit = async (offer) => {
   submitted.value = false;
   bilingual.reset();
   productSearch.value = '';
-  fetchRules();
   // Read the offer itself (its products and rules) before showing the form.
   let detailed = offer;
   try { detailed = await adminCatalogService.getOffer(offer.id); } catch { detailed = offer; }
@@ -889,9 +870,10 @@ const bulkActions = computed(() => [
 .offer-name { display: block; font-weight: 700; color: #111827; }
 
 /* Usage Bar */
-.usage-text { font-size: 0.65rem; color: #6b7280; font-weight: 600; margin-bottom: 4px; }
-.usage-bar-bg { width: 80px; height: 6px; background: #f3f4f6; border-radius: 10px; margin: 0 auto; overflow: hidden; }
+.usage { display: flex; align-items: center; gap: 0.6rem; justify-content: flex-start; }
+.usage-bar-bg { width: 64px; height: 6px; background: #e5e7eb; border-radius: 10px; overflow: hidden; direction: ltr; }
 .usage-bar-fill { height: 100%; background: #660033; border-radius: 10px; }
+.usage-text { font-size: 0.8rem; color: #374151; direction: ltr; }
 
 /* Status Badges */
 .status-badge-table { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
@@ -1062,10 +1044,6 @@ const bulkActions = computed(() => [
 .clear-filters:hover { background: #f3f4f6; color: #111827; }
 .pause-btn { background: #ecfdf5; color: #059669; }
 .resume-btn { background: #f3f4f6; color: #6b7280; }
-.usage-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
-.usage-cell strong { font-size: 0.95rem; color: #111827; }
-.usage-cell small { font-size: 0.7rem; color: #6b7280; white-space: nowrap; }
-.usage-cell.muted { color: #9ca3af; }
 .usage-box { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: #f9fafb; border: 1px solid #e5e7eb; font-size: 0.85rem; color: #374151; }
 .usage-box strong { color: #111827; }
 .action-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
@@ -1093,7 +1071,6 @@ const bulkActions = computed(() => [
 .form-grid.three { grid-template-columns: repeat(3, 1fr); }
 .rule-box { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; }
 .rule-box .form-grid .form-label { font-size: 0.78rem; margin-bottom: 0.45rem; }
-.rule-link { display: inline-block; margin-top: 0.6rem; font-size: 0.78rem; font-weight: 700; color: #660033; }
 .offer-form .form-label { text-align: start; }
 @media (max-width: 768px) { .type-grid.three, .form-grid.three { grid-template-columns: 1fr; } }
 </style>

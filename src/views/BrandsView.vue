@@ -689,7 +689,7 @@ const confirmDelete = async (brand) => {
 
 .col-status, .col-order { text-align: center; }
 .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; }
-.active { background: #ecfdf5; color: #059669; }
+.active { background: #ecfdf5; color: #047857; } /* 5.5:1 (was #059669, 3.6:1) */
 .inactive { background: #f3f4f6; color: #4b5563; }
 
 .actions-group { display: flex; justify-content: flex-start; gap: 0.5rem; }

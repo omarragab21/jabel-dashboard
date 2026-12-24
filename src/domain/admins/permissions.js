@@ -55,7 +55,6 @@ export const PERMISSION_GROUPS = [
     modules: [
       { key: 'discount_codes', route: '/admin/discounts', label: ['أكواد الخصم', 'Discount codes'], actions: READ_ONLY },
       { key: 'offers', route: '/admin/offers', label: ['إدارة العروض', 'Offers'], actions: READ_ONLY },
-      { key: 'discounts', route: '/admin/discount-rules', label: ['قواعد الخصم', 'Discount rules'], actions: READ_ONLY },
       { key: 'sliders', route: '/admin/sliders', label: ['البانرات الرئيسية', 'Homepage Banners'], actions: READ_ONLY },
       { key: 'blog', route: '/admin/blog', label: ['المدونة وتصنيفاتها', 'Blog and categories'], actions: READ_ONLY },
     ],
@@ -108,7 +107,7 @@ export const ROLE_PRESETS = {
   admin: {},
   sales_manager: preset({
     overview: 'all', orders: 'all', returns: 'all', customers: 'all', reviews: 'all', contacts: 'all', products: 'all',
-    discount_codes: 'all', discounts: 'all', reports: 'all',
+    discount_codes: 'all', reports: 'all',
   }),
   catalog_manager: preset({
     overview: 'all', categories: 'all', brands: 'all', products: 'all', attributes: 'all', reviews: 'all',
@@ -117,7 +116,7 @@ export const ROLE_PRESETS = {
     overview: 'all', products: 'all', orders: 'all', returns: 'all', locations: 'all',
   }),
   marketing_manager: preset({
-    overview: 'all', discount_codes: 'all', discounts: 'all', offers: 'all', sliders: 'all', customers: 'all', products: 'all',
+    overview: 'all', discount_codes: 'all', offers: 'all', sliders: 'all', customers: 'all', products: 'all',
     blog: 'all', settings: 'all', site_images: 'all', new_paper_lines: 'all',
   }),
   customer_support: preset({

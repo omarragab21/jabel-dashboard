@@ -1,8 +1,6 @@
-// العروض (offers) and قواعد الخصم (discount rules), as the API models them:
-//   - a discount rule (/v1/dashboard/discounts) is only a calculation: percentage or fixed, with an optional cap and
-//     minimum order. It has no name, picture, dates or products;
-//   - an offer (/v1/dashboard/offers) is what the customer sees: names, picture, dates, limits and the chosen products
-//     (SKUs), linked to a discount rule, a buy-X-get-Y rule, or both (offer_type discount | bundle | combined).
+// العروض (offers), as the API models them: an offer (/v1/dashboard/offers) is what the customer sees: names, picture,
+// dates, limits and the chosen products (SKUs), with a discount value, a buy-X-get-Y rule, or both
+// (offer_type discount | bundle | combined). The dashboard has no page for managing saved discount rules.
 
 import { ownEnglish } from '../../utils/englishFallback.js';
 import { hasText } from '../../utils/bilingualText.js';
@@ -19,17 +17,15 @@ const money = (value) => Number(value || 0).toLocaleString('en-US', { maximumFra
 export const usesDiscount = (type) => type === 'discount' || type === 'combined';
 export const usesBuyGet = (type) => type === 'bundle' || type === 'combined';
 
-// ---- Discount rules
+// ---- The discount of an offer
 
-export const toDiscountRule = (raw = {}) => ({
+export const toOfferDiscount = (raw = {}) => ({
   id: raw.id,
   type: raw.calculation_type === 'fixed' ? 'fixed' : 'percentage',
   value: num(raw.value) ?? 0,
   max_discount_amount: num(raw.max_discount_amount),
   min_order_amount: num(raw.min_order_amount),
   is_active: isOn(raw.is_active ?? true),
-  offers_count: Number(raw.offers_count) || 0,
-  discount_codes_count: Number(raw.discount_codes_count) || 0,
 });
 
 export const ruleLabel = (rule, currency = 'JOD') => {
@@ -38,16 +34,6 @@ export const ruleLabel = (rule, currency = 'JOD') => {
   return type === 'fixed' ? `${money(rule.value)} ${currency}` : `${money(rule.value)}%`;
 };
 
-export const emptyRuleForm = () => ({ type: 'percentage', value: '', max_discount_amount: '', min_order_amount: '', is_active: true });
-
-export const ruleFormFrom = (rule) => ({
-  type: rule.type,
-  value: rule.value,
-  max_discount_amount: asText(rule.max_discount_amount),
-  min_order_amount: asText(rule.min_order_amount),
-  is_active: rule.is_active,
-});
-
 const valueError = (type, value) => {
   const amount = num(value);
   if (amount === null || amount <= 0) return 'required';
@@ -55,15 +41,6 @@ const valueError = (type, value) => {
   return '';
 };
 const negative = (value) => isSet(value) && !(Number(value) >= 0);
-
-export const validateRuleForm = (form = {}) => {
-  const errors = {};
-  const wrong = valueError(form.type, form.value);
-  if (wrong) errors.value = wrong;
-  if (negative(form.max_discount_amount)) errors.max_discount_amount = 'negative';
-  if (negative(form.min_order_amount)) errors.min_order_amount = 'negative';
-  return errors;
-};
 
 export const toRulePayload = (form) => ({
   calculation_type: form.type === 'fixed' ? 'fixed' : 'percentage',
@@ -97,7 +74,7 @@ const productIdsOfItems = (items) => [...new Set((Array.isArray(items) ? items :
 /** An offer as the dashboard shows it. */
 export const toOffer = (raw = {}) => {
   const translations = raw.translations || {};
-  const discount = raw.discount?.id ? toDiscountRule({ ...raw.discount }) : null;
+  const discount = raw.discount?.id ? toOfferDiscount({ ...raw.discount }) : null;
   const buyGet = raw.buy_get_rule?.id ? {
     id: raw.buy_get_rule.id,
     buy_quantity: Number(raw.buy_get_rule.buy_quantity) || 1,
@@ -144,7 +121,6 @@ export const offerDealLabel = (offer, { currency = 'JOD', lang = 'ar' } = {}) =>
 export const emptyOfferForm = () => ({
   name_ar: '', name_en: '', description_ar: '', description_en: '',
   offer_type: 'discount',
-  rule_source: 'new', discount_id: '',
   type: 'percentage', value: '', max_discount_amount: '', min_order_amount: '',
   buy_quantity: '', get_quantity: '', max_free_per_order: '',
   applies_to: 'all', selected_products: [],
@@ -163,7 +139,6 @@ export const offerFormFrom = (offer, allProductIds = []) => {
     description_ar: offer.description_i18n?.ar || '',
     description_en: offer.description_i18n?.en || '',
     offer_type: offer.offer_type,
-    discount_id: asText(offer.discount_id),
     type: offer.discount?.type || 'percentage',
     value: offer.discount ? offer.discount.value : '',
     max_discount_amount: asText(offer.discount?.max_discount_amount),
@@ -188,21 +163,18 @@ export const validateOfferForm = (form = {}) => {
   const errors = {};
   if (!hasText(form.name_ar)) errors.name_ar = 'required';
   if (usesDiscount(form.offer_type)) {
-    if (form.rule_source === 'saved') {
-      if (!isSet(form.discount_id)) errors.discount_id = 'required';
-    } else {
-      const wrong = valueError(form.type, form.value);
-      if (wrong) errors.value = wrong;
-      if (negative(form.max_discount_amount)) errors.max_discount_amount = 'negative';
-      if (negative(form.min_order_amount)) errors.min_order_amount = 'negative';
-    }
+    const wrong = valueError(form.type, form.value);
+    if (wrong) errors.value = wrong;
+    if (negative(form.max_discount_amount)) errors.max_discount_amount = 'negative';
+    if (negative(form.min_order_amount)) errors.min_order_amount = 'negative';
   }
   if (usesBuyGet(form.offer_type)) {
     if (!wholeFromOne(form.buy_quantity)) errors.buy_quantity = 'required';
     if (!wholeFromOne(form.get_quantity)) errors.get_quantity = 'required';
     if (isSet(form.max_free_per_order) && !wholeFromOne(form.max_free_per_order)) errors.max_free_per_order = 'invalid';
   }
-  if (isSet(form.max_uses) && !wholeFromOne(form.max_uses)) errors.max_uses = 'invalid';
+  // Like discount codes, every offer carries a usage limit (no unlimited offers), so the list always shows used/limit.
+  if (!wholeFromOne(form.max_uses)) errors.max_uses = isSet(form.max_uses) ? 'invalid' : 'required';
   if (isSet(form.max_per_customer) && !wholeFromOne(form.max_per_customer)) errors.max_per_customer = 'invalid';
   if (form.applies_to === 'products' && !(form.selected_products || []).length) errors.selected_products = 'required';
   if (form.start_date && form.end_date && form.end_date < form.start_date) errors.end_date = 'before_start';
@@ -222,7 +194,7 @@ const sameBuyGet = (form, rule) => Boolean(rule)
 
 /**
  * The fields of a create / update request. A null means "empty this field" (sent blank on an update, left out on a
- * create). A rule that did not change is referenced by its id, so saving an offer does not make a new rule each time.
+ * create). A discount that did not change is referenced by its id, so saving an offer does not make a new one each time.
  * "All products" sends every product of the catalog (`allProductIds`) as it is now.
  */
 export const toOfferPayload = (form, { allProductIds = [], original = null } = {}) => {
@@ -242,7 +214,6 @@ export const toOfferPayload = (form, { allProductIds = [], original = null } = {
   };
 
   if (!usesDiscount(form.offer_type)) payload.discount_id = null;
-  else if (form.rule_source === 'saved') payload.discount_id = Number(form.discount_id);
   else if (sameRule(form, original?.discount)) payload.discount_id = original.discount.id;
   else {
     const rule = toRulePayload(form);
