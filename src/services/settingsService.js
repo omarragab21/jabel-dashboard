@@ -128,6 +128,30 @@ export const settingsService = {
     return unwrapSettings(response.data);
   },
 
+  async readSetting(key) {
+    return (await this.getAdminSettings()).find((row) => row.key === key)?.value ?? null;
+  },
+
+  /** Saves only the given keys ({ key: value }); every other setting stays as it is. */
+  async saveSettings(values) {
+    const settings = Object.entries(values).map(([key, value]) => ({ key, group: groupForKey(key), value, is_active: true }));
+    await api.post('/v1/dashboard/settings/bulk', { settings });
+  },
+  saveSetting(key, value) {
+    return this.saveSettings({ [key]: value });
+  },
+
+  /** Uploads one settings picture and resolves its stored address. */
+  async uploadAsset(key, file) {
+    const formData = new FormData();
+    formData.append('title', `settings_${key}`);
+    formData.append('image_file', file);
+    const response = await api.post('/v1/dashboard/site-images', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
+    const url = assetUrlFrom(response.data);
+    if (!url) throw Object.assign(new Error(`Settings picture upload returned no URL for ${key}`), { code: 'SETTINGS_ASSET_UPLOAD_INVALID_RESPONSE', fileKey: key });
+    return url;
+  },
+
   async bulkUpdate(settings) {
     const normalized = { ...(settings || {}) };
     const fileEntries = Object.entries(normalized)

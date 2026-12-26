@@ -15,7 +15,9 @@ import ImageCropModal from '../components/ImageCropModal.vue';
 import SettingsSkeleton from '../components/SettingsSkeleton.vue';
 import ImageCropButton from '../components/ImageCropButton.vue';
 import { useImageCrop } from '../composables/useImageCrop';
+import { useUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useDialog } from '../composables/useDialog';
+import { cloneForm, sameForm } from '../domain/formSnapshot';
 import BilingualField from '../components/BilingualField.vue';
 import FieldVisibility from '../components/FieldVisibility.vue';
 import PhoneNumberInput from '../components/PhoneNumberInput.vue';
@@ -28,7 +30,7 @@ import { NEWS_BAR_KEY, newNewsId, normalizeNewsItem, parseNewsItems, seedNewsIte
 import { HOME_SECTIONS_KEY, SECTION_LIMITS, newSectionId, normalizeHomeSection, parseHomeSections, seedHomeSections, sectionProblem } from '../domain/homeSections';
 
 // Only what the colour picker shows while no colour is chosen (nothing is saved from it).
-const BRAND_DEFAULTS = Object.freeze({ primary_color: '#000000', secondary_color: '#111827' });
+const BRAND_DEFAULTS = Object.freeze({ primary_color: '#000000' });
 
 const { t } = useI18n();
 const route = useRoute();
@@ -112,7 +114,6 @@ const settings = ref({
     seo_image: null,
     // Brand colours applied on the website (empty = the website's built-in colours). Stored in the site settings API.
     primary_color: '',
-    secondary_color: '',
     // Social links start empty: no made-up link is ever filled in or saved. An empty field hides the icon.
     whatsapp: '',
     facebook: '',
@@ -302,6 +303,7 @@ const fetchSettings = async () => {
         resetNewsItems();
         savedSiteStatus.value = SITE_STATUSES.includes(settings.value.site_status) ? settings.value.site_status : 'live';
         resetTabs();
+        rememberSaved();
     } catch (error) {
         triggerAlert(t('admin.settings.failed'), 'error');
     } finally {
@@ -315,7 +317,11 @@ const fetchAllCategories = async () => {
         const payload = response.data?.data ?? response.data;
         categories.value = Array.isArray(payload) ? payload : (payload?.data || []);
         // Lists seeded from the older two category fields take the category names as titles.
-        if (!homeSectionsSaved.value && !loading.value) resetHomeSections();
+        if (!homeSectionsSaved.value && !loading.value) {
+            const untouched = sameForm(homeSections.value, saved.value.homeSections);
+            resetHomeSections();
+            if (untouched) saved.value.homeSections = cloneForm(homeSections.value);
+        }
     } catch (error) {
         console.error('Failed to fetch categories');
     }
@@ -536,7 +542,7 @@ watch([section, mobile], () => { saveRefused.value = false; });
 const saveSettings = async (successMessage = t('admin.settings.success')) => {
     // Never save while the form is still empty and waiting for the API: it would overwrite the real settings.
     if (loading.value) return;
-    const badColor = ['primary_color', 'secondary_color'].find((key) => settings.value[key] && !HEX_COLOR.test(String(settings.value[key]).trim()));
+    const badColor = settings.value.primary_color && !HEX_COLOR.test(String(settings.value.primary_color).trim());
     if (badColor) {
         triggerAlert('اللون يجب أن يكون بصيغة #RRGGBB مثل #660033', 'error');
         return;
@@ -604,7 +610,7 @@ const saveSettings = async (successMessage = t('admin.settings.success')) => {
         }
         // The older single site_name stays in step with the new per-language names.
         const siteName = settings.value.site_name_en || settings.value.site_name_ar || settings.value.site_name;
-        // primary_color / secondary_color are ordinary site settings, saved with everything else.
+        // primary_color is an ordinary site setting, saved with everything else.
         if (mobile.value) {
             await saveMobileEntries(mobileSiteEntries(section.value, settings.value));
         } else {
@@ -612,6 +618,7 @@ const saveSettings = async (successMessage = t('admin.settings.success')) => {
             setPreviewUrl(settings.value.site_preview_url);
         }
         savedSiteStatus.value = siteStatus.value;
+        rememberSaved();
         triggerAlert(successMessage);
         // Refresh to get full URLs
         fetchSettings();
@@ -638,6 +645,28 @@ const triggerAlert = (message, type = 'success') => {
     showAlert.value = true;
     setTimeout(() => showAlert.value = false, 3000);
 };
+
+// ── Unsaved changes ──────────────────────────────────────────────────────────
+// Everything the page edits, as it was last loaded or saved.
+const editable = () => ({ settings: settings.value, tabs: tabsList.value, news: newsItems.value, homeSections: homeSections.value });
+const saved = ref(cloneForm(editable()));
+const rememberSaved = () => { saved.value = cloneForm(editable()); };
+useUnsavedChanges({
+    dirty: computed(() => !loading.value && !sameForm(editable(), saved.value)),
+    saving: isSaving,
+    notify: triggerAlert,
+    discard: () => {
+        const back = cloneForm(saved.value);
+        settings.value = back.settings;
+        tabsList.value = back.tabs;
+        newsItems.value = back.news;
+        homeSections.value = back.homeSections;
+        [logoPreview, faviconPreview, footerLogoPreview].forEach((preview) => { preview.value = safeObjectUrl(null, preview.value) || null; });
+        Object.values(aboutImagePreviews.value).forEach((url) => safeObjectUrl(null, url));
+        aboutImagePreviews.value = {};
+        saveRefused.value = false;
+    },
+});
 </script>
 
 <template>
@@ -1103,15 +1132,6 @@ const triggerAlert = (message, type = 'success') => {
                         <button v-if="settings.primary_color" type="button" class="color-reset" @click="settings.primary_color = ''">{{ tx('الافتراضي', 'Default') }}</button>
                     </div>
                     <small class="field-hint">{{ tx('يُستخدم للأزرار والعناصر الرئيسية في الموقع. الافتراضي #000000.', 'Used for buttons and main elements on the website. Default #000000.') }}</small>
-                </div>
-                <div v-if="!mobile" class="form-group">
-                    <label>{{ tx('اللون الفرعي', 'Secondary colour') }}</label>
-                    <div class="color-field">
-                        <input type="color" :value="colorPickerValue('secondary_color', BRAND_DEFAULTS.secondary_color)" @input="settings.secondary_color = $event.target.value" data-testid="secondary-color-picker" />
-                        <input type="text" v-model="settings.secondary_color" placeholder="#111827" maxlength="7" class="ltr-input" data-testid="secondary-color" />
-                        <button v-if="settings.secondary_color" type="button" class="color-reset" @click="settings.secondary_color = ''">{{ tx('الافتراضي', 'Default') }}</button>
-                    </div>
-                    <small class="field-hint">{{ tx('يُستخدم للعناصر الداعمة والخلفيات الداكنة. الافتراضي #111827.', 'Used for supporting elements and dark backgrounds. Default #111827.') }}</small>
                 </div>
             </div>
         </div>

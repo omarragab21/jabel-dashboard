@@ -47,12 +47,12 @@
       <table class="data-table">
         <thead>
           <tr>
+            <th class="col-drag" :title="tx('الترتيب', 'Order')"></th>
             <th class="col-logo">{{ tx('الصورة', 'Image') }}</th>
             <th class="col-name">{{ tx('اسم الإضافة', 'Add-on name') }}</th>
             <th>{{ tx('تأثير السعر', 'Price effect') }}</th>
             <th>{{ tx('إدخال العميل', 'Customer input') }}</th>
             <th class="col-status">{{ tx('الحالة', 'Status') }}</th>
-            <th class="col-order">{{ tx('الترتيب', 'Sort Order') }}</th>
             <th class="col-actions">{{ tx('الإجراءات', 'Actions') }}</th>
           </tr>
         </thead>
@@ -70,7 +70,8 @@
             <td colspan="7"><div class="empty-center">{{ tx('لا توجد إضافات مطابقة للبحث', 'No add-ons match your search') }}</div></td>
           </tr>
           <template v-else>
-            <tr v-for="addon in filteredAddons" :key="addon.id" class="data-row" data-testid="addon-row">
+            <tr v-for="addon in filteredAddons" :key="addon.id" class="data-row" data-testid="addon-row" v-bind="drag.rowBindings(addon)">
+              <td class="col-drag"><DragHandle :enabled="drag.enabled.value" v-bind="drag.handleBindings(addon)" /></td>
               <td class="col-logo"><div class="brand-logo-cell"><div class="brand-image"><SafeImage :src="addon.image" :alt="label(addon)" /></div></div></td>
               <td class="col-name">
                 <span class="brand-name-text">{{ addon.name_i18n.ar || addon.name }}</span>
@@ -79,7 +80,6 @@
               <td data-testid="addon-price"><span v-if="priceText(addon)" class="count-pill" dir="ltr">{{ priceText(addon) }}</span><span v-else class="not-featured">{{ tx('مجانية', 'Free') }}</span></td>
               <td data-testid="addon-input">{{ inputTypeLabel(addon.input_type) }}<small v-if="addon.input_type !== 'none' && addon.is_input_required"> · {{ tx('إجباري', 'required') }}</small></td>
               <td class="col-status"><span class="status-badge" :class="addon.is_active ? 'active' : 'inactive'">{{ addon.is_active ? tx('نشط', 'Active') : tx('غير نشط', 'Inactive') }}</span></td>
-              <td class="col-order"><span class="order-number">{{ addon.sort_order || 0 }}</span></td>
               <td class="col-actions">
                 <div class="actions-group">
                   <button class="action-btn toggle-btn" data-testid="addon-toggle" :disabled="busyId === addon.id" @click="toggleStatus(addon)" :title="addon.is_active ? tx('تعطيل', 'Deactivate') : tx('تفعيل', 'Activate')">
@@ -201,11 +201,6 @@
         </template>
 
         <div class="form-group">
-          <label class="form-label" for="addon-sort">{{ tx('الترتيب', 'Sort Order') }}</label>
-          <input id="addon-sort" type="number" min="0" step="1" v-model="form.sort_order" class="form-control" dir="ltr" :aria-invalid="Boolean(errors.sort_order)" :aria-describedby="errors.sort_order ? 'addon-error-sort' : undefined" data-testid="addon-sort" />
-          <span v-if="errors.sort_order" id="addon-error-sort" class="field-error" role="alert" data-testid="addon-error-sort">{{ errText('sort_order', tx('الترتيب يجب أن يكون رقمًا صحيحًا من 0 فأكثر', 'Sort order must be a whole number, 0 or more')) }}</span>
-        </div>
-        <div class="form-group">
           <label class="form-label" for="addon-active">{{ tx('الحالة', 'Status') }}</label>
           <div class="select-wrapper">
             <select id="addon-active" v-model="form.is_active" class="form-control" data-testid="addon-active">
@@ -250,6 +245,10 @@ import { useImageCrop } from '../composables/useImageCrop';
 import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
 import EditorPage from '../components/EditorPage.vue';
+import { applyPositions, idSet, newFirst, orderPersisted, positionChanges, sortByOrder } from '../domain/reorder';
+import { reorderFailureMessage } from '../utils/reorderMessages';
+import { useDragReorder } from '../composables/useDragReorder';
+import DragHandle from '../components/DragHandle.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
 import {
   INPUT_TYPES, addonFormFrom, addonLabel, addonServerErrors, addonStats, emptyAddonForm, filterAddons, priceEffectText, toAddonPayload, validateAddonForm,
@@ -269,7 +268,9 @@ const busyId = ref(null);
 const bilingual = provideBilingualForm();
 
 const stats = computed(() => addonStats(addons.value));
-const filteredAddons = computed(() => filterAddons(addons.value, { search: searchQuery.value, status: statusFilter.value }));
+// In their saved order; the same position twice falls back to the older one first.
+const sorted = computed(() => sortByOrder(addons.value, 'sort_order', (a, b) => Number(a.id) - Number(b.id)));
+const filteredAddons = computed(() => filterAddons(sorted.value, { search: searchQuery.value, status: statusFilter.value }));
 const priceText = (addon) => priceEffectText(addon);
 const inputTypeLabel = (type) => ({
   none: tx('بدون إدخال (اختيار فقط)', 'No input (just a tick)'),
@@ -326,12 +327,15 @@ const triggerAlert = (msg, type = 'success') => {
 
 const getImageUrl = (path) => resolveAssetUrl(path || '');
 
-const fetchAddons = async () => {
-  loading.value = true;
+const fetchAddons = async ({ silent = false, strict = false } = {}) => {
+  if (!silent) loading.value = true;
   loadFailed.value = false;
   try {
     addons.value = await adminCatalogService.listAddons();
-  } catch {
+  } catch (error) {
+    // A silent refresh (after a reorder) keeps the table as it is; only the reorder itself reports the problem.
+    if (strict) throw error;
+    if (silent) return;
     addons.value = [];
     loadFailed.value = true;
     triggerAlert(tx('فشل جلب الإضافات', 'Could not load the add-ons'), 'error');
@@ -339,7 +343,37 @@ const fetchAddons = async () => {
     loading.value = false;
   }
 };
-onMounted(fetchAddons);
+onMounted(() => fetchAddons());
+
+// Drag and drop: the new order shows at once and is saved as positions 1..N (sort_order). If the server does not take
+// it, every row goes back to where it was and a message says why. `quiet` is the same without messages.
+const reorderAddons = async (list, { quiet = false } = {}) => {
+  const changes = positionChanges(list);
+  if (!changes.length) return;
+  const rollback = applyPositions(changes);
+  try {
+    for (const { item, position } of changes) await adminCatalogService.updateAddon(item.id, toAddonPayload({ ...addonFormFrom(item), sort_order: position }, { isEdit: true }));
+    await fetchAddons({ silent: true, strict: true });
+    if (!orderPersisted(list, addons.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
+    if (!quiet) triggerAlert(tx('تم تحديث ترتيب الإضافات', 'Add-ons order updated'));
+  } catch (error) {
+    rollback();
+    if (!quiet) triggerAlert(reorderFailureMessage(error), 'error');
+    await fetchAddons({ silent: true });
+  }
+};
+
+// A new item comes first in the list.
+const placeNewFirst = async (known) => {
+  await fetchAddons({ silent: true });
+  await reorderAddons(newFirst(sorted.value, known), { quiet: true });
+};
+
+const drag = useDragReorder({
+  canDrag: computed(() => !searchQuery.value.trim() && !statusFilter.value && addons.value.length > 1),
+  siblings: () => sorted.value,
+  onReorder: (list) => reorderAddons(list),
+});
 
 const resetEditor = () => {
   errors.value = {};
@@ -457,8 +491,9 @@ const submitForm = async () => {
       await adminCatalogService.createAddon(payload, form.value.image);
       triggerAlert(tx('تمت الإضافة بنجاح', 'Added'));
     }
+    const known = isEdit.value ? null : idSet(addons.value);
     closeModal();
-    await fetchAddons();
+    if (known) await placeNewFirst(known); else await fetchAddons();
   } catch (error) {
     // 422: each field shows the server's own sentence; whatever has no field goes to the toast.
     const { fields, other } = addonServerErrors(error?.response?.data?.errors);
@@ -504,6 +539,7 @@ const confirmDelete = async (addon) => {
 </script>
 
 <style scoped>
+.col-drag { width: 44px; text-align: center; padding-inline: 0.4rem !important; }
 .addons-page {
   display: flex;
   flex-direction: column;

@@ -427,7 +427,7 @@ import DragHandle from '../components/DragHandle.vue';
 import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
 import { hasText } from '../utils/bilingualText';
-import { sortByOrder, positionChanges, orderPersisted, applyPositions } from '../domain/reorder';
+import { sortByOrder, positionChanges, orderPersisted, applyPositions, newFirst, idSet } from '../domain/reorder';
 import { useAdminAccess } from '../composables/useAdminAccess';
 
 const { locale, tx } = useAdminText();
@@ -543,7 +543,8 @@ const formFromCategory = (cat) => {
 
 // The table shows the new order at once. If the API does not take it, every row slides back to where it was and a
 // message says why; if it does, the rows simply stay.
-const reorderCategories = async (list) => {
+// `quiet` saves without messages.
+const reorderCategories = async (list, { quiet = false } = {}) => {
   const changes = positionChanges(list);
   if (!changes.length) return;
   const rollback = applyPositions(changes);
@@ -555,19 +556,26 @@ const reorderCategories = async (list) => {
     });
     await fetchCategories({ silent: true, strict: true });
     if (!orderPersisted(list, categories.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
-    triggerAlert('تم تحديث ترتيب الأقسام');
+    if (!quiet) triggerAlert('تم تحديث ترتيب الأقسام');
   } catch (error) {
     rollback();
-    triggerAlert(reorderFailureMessage(error), 'error');
+    if (!quiet) triggerAlert(reorderFailureMessage(error), 'error');
     await fetchCategories({ silent: true });
   }
+};
+
+// A new category comes first in its own list (the main categories, or the sub-categories of its main one).
+const placeNewFirst = async (known) => {
+  await fetchCategories({ silent: true });
+  const created = categories.value.find((item) => !known.has(String(item.id)));
+  if (created) await reorderCategories(newFirst(siblingsOf(created), known), { quiet: true });
 };
 
 const drag = useDragReorder({
   canDrag: computed(() => !isFiltering.value && categories.value.length > 1),
   groupOf: groupOfCategory,
   siblings: siblingsOf,
-  onReorder: reorderCategories,
+  onReorder: (list) => reorderCategories(list),
 });
 
 // Modals
@@ -805,8 +813,9 @@ const submitForm = async () => {
       triggerAlert('تم إضافة القسم بنجاح');
     }
     if (form.value.parent_id) expandedIds.value = { ...expandedIds.value, [form.value.parent_id]: true };
+    const known = isEdit.value ? null : idSet(categories.value);
     closeModal();
-    fetchCategories();
+    if (known) placeNewFirst(known); else fetchCategories();
   } catch (error) {
     if (error.response?.status === 404) {
       // The row on screen is stale: the category (or the main category of a new sub-category) was deleted meanwhile.

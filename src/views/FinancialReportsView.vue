@@ -369,11 +369,13 @@ function drawBridge() {
       labels: steps.map((step) => t(`admin.finance.${STEP_LABELS[step.key]}`)),
       datasets: [{
         steps,
-        data: steps.map((step) => [step.from, step.to === step.from ? step.from + 0.0001 : step.to]),
+        // Every bar stands on the zero line; the +/− sign above it says what it does to the sum.
+        data: steps.map((step) => (step.kind === 'total' || step.kind === 'result' ? step.to : step.value)),
         backgroundColor: steps.map((step) => STEP_COLORS[step.kind]),
         borderRadius: 6,
-        borderSkipped: false,
         maxBarThickness: 64,
+        // Keeps a small amount (5 of shipping against 1,800 of sales) visible.
+        minBarLength: 4,
       }],
     },
     options: {

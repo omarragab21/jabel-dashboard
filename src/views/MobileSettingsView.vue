@@ -7,7 +7,9 @@ import { useRoute } from 'vue-router';
 import api from '../config/axios';
 import settingsService, { assetUrlFrom } from '../services/settingsService';
 import { useAdminText } from '../composables/useAdminText';
+import { useUnsavedChanges } from '../composables/useUnsavedChanges';
 import { localizeMessage } from '../utils/uiMessages';
+import { cloneForm, sameForm } from '../domain/formSnapshot';
 import BilingualField from '../components/BilingualField.vue';
 import SettingsSkeleton from '../components/SettingsSkeleton.vue';
 import MobileLoaderPreview from '../components/MobileLoaderPreview.vue';
@@ -42,6 +44,9 @@ const isSaving = ref(false);
 const form = ref(filledForm({}));
 // What the server holds, to tell whether the page has unsaved changes.
 const saved = ref(formFromSettings([]));
+// The form as it was loaded or saved. Not `saved`: a key nobody set opens filled with the app's default, which the
+// dot on the save button counts as not saved, but the admin typed nothing that could be lost.
+const baseline = ref(cloneForm(form.value));
 const previewLang = ref('ar');
 
 const fetchSettings = async () => {
@@ -51,6 +56,7 @@ const fetchSettings = async () => {
     const list = await settingsService.getAdminSettings();
     saved.value = formFromSettings(list);
     form.value = filledForm(saved.value);
+    baseline.value = cloneForm(form.value);
   } catch (error) {
     loadFailed.value = true;
     console.error('Mobile settings load failed:', error);
@@ -129,6 +135,7 @@ const saveSection = async () => {
     }
     await api.post('/v1/dashboard/settings/bulk', { settings: sectionPayload(section.value, form.value) });
     sectionKeys.value.forEach((key) => { saved.value[key] = form.value[key]; });
+    baseline.value = cloneForm(form.value);
     triggerAlert(tx('تم الحفظ. يظهر التغيير في التطبيق عند فتحه في المرة القادمة.', 'Saved. The app shows the change the next time it opens.'));
   } catch (error) {
     console.error('Mobile settings save failed:', error);
@@ -185,6 +192,13 @@ const triggerAlert = (message, type = 'success') => {
   showAlert.value = true;
   setTimeout(() => { showAlert.value = false; }, 3500);
 };
+
+useUnsavedChanges({
+  dirty: computed(() => !loading.value && (logoFile.value !== null || !sameForm(form.value, baseline.value))),
+  saving: isSaving,
+  notify: triggerAlert,
+  discard: () => { setLogoFile(null); form.value = cloneForm(baseline.value); },
+});
 </script>
 
 <template>

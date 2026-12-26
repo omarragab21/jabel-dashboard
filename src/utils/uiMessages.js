@@ -153,6 +153,7 @@ const EXACT = {
   'إحدى القيم المدخلة خارج الحد المسموح به.': 'One of the values is outside the allowed range.',
   'ملف الصورة غير مدعوم. استخدم صورة بصيغة JPG أو PNG أو WEBP.': 'The image file is not supported. Use a JPG, PNG or WEBP image.',
   'تعذر رفع الملف. تأكد من نوعه وحجمه وحاول مرة أخرى.': 'The file could not be uploaded. Check its type and size and try again.',
+  'تعذر رفع الملف بسبب خطأ في الخادم. حاول مرة أخرى لاحقًا.': 'The file could not be uploaded because of a server error. Try again later.',
   'الكمية المطلوبة غير متوفرة في المخزون.': 'The requested quantity is not available in stock.',
   'كود الخصم غير صالح أو منتهي.': 'The discount code is invalid or expired.',
   'إحدى القيم المدخلة غير صحيحة.': 'One of the values is not valid.',

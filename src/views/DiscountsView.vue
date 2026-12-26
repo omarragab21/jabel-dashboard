@@ -256,7 +256,7 @@ import adminCatalogService from '../application/adminCatalogService';
 import { toDiscountPayload } from '../domain/catalog/adminCatalog';
 import { useDragReorder } from '../composables/useDragReorder';
 import DragHandle from '../components/DragHandle.vue';
-import { sortByOrder, positionChanges, orderPersisted, applyPositions } from '../domain/reorder';
+import { sortByOrder, positionChanges, orderPersisted, applyPositions, newFirst, idSet } from '../domain/reorder';
 import { reorderFailureMessage } from '../utils/reorderMessages';
 import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
@@ -395,7 +395,8 @@ const filteredOffers = computed(() => {
 // position 1..N (sort_order). Off while a search hides part of the list.
 // The table shows the new order at once. If the API does not take it, every row slides back to where it was and a
 // message says why; if it does, the rows simply stay.
-const reorderCodes = async (list) => {
+// `quiet` saves without messages.
+const reorderCodes = async (list, { quiet = false } = {}) => {
   const changes = positionChanges(list);
   if (!changes.length) return;
   const rollback = applyPositions(changes);
@@ -403,18 +404,24 @@ const reorderCodes = async (list) => {
     for (const { item, position } of changes) await adminCatalogService.updateDiscountCode(item.id, { sort_order: position });
     await fetchOffers({ silent: true, strict: true });
     if (!orderPersisted(list, offers.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
-    triggerAlert('تم تحديث ترتيب أكواد الخصم');
+    if (!quiet) triggerAlert('تم تحديث ترتيب أكواد الخصم');
   } catch (error) {
     rollback();
-    triggerAlert(reorderFailureMessage(error), 'error');
+    if (!quiet) triggerAlert(reorderFailureMessage(error), 'error');
     await fetchOffers({ silent: true });
   }
+};
+
+// A new code comes first in the list.
+const placeNewFirst = async (known) => {
+  await fetchOffers({ silent: true });
+  await reorderCodes(newFirst(sortedOffers.value, known), { quiet: true });
 };
 
 const drag = useDragReorder({
   canDrag: computed(() => !String(searchQuery.value || '').trim() && !statusFilter.value && offers.value.length > 1),
   siblings: () => sortedOffers.value,
-  onReorder: reorderCodes,
+  onReorder: (list) => reorderCodes(list),
 });
 
 // Actions
@@ -525,8 +532,9 @@ const submitForm = async () => {
             await adminCatalogService.createDiscountCode(payload);
             triggerAlert('تم إنشاء كود الخصم بنجاح');
         }
+        const known = isEdit.value ? null : idSet(offers.value);
         showFormModal.value = false;
-        fetchOffers();
+        if (known) placeNewFirst(known); else fetchOffers();
     } catch (error) {
         const msg = serverMessage(error, 'فشل حفظ البيانات');
         triggerAlert(msg, 'error');

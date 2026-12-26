@@ -65,9 +65,11 @@ export const validateProfileForm = (form = {}) => {
   return errors;
 };
 
-export const validatePasswordChange = ({ current = '', next = '', confirm = '' } = {}) => {
+// The current password is asked for only when the server insists on it (`needCurrent`), so an admin who forgot it can
+// still set a new one.
+export const validatePasswordChange = ({ current = '', next = '', confirm = '' } = {}, { needCurrent = false } = {}) => {
   const errors = {};
-  if (!current) errors.current = 'required';
+  if (needCurrent && !current) errors.current = 'required';
   if (!next) errors.next = 'required';
   else if (next.length < PASSWORD_MIN) errors.next = 'short';
   else if (current && next === current) errors.next = 'same';
@@ -94,7 +96,7 @@ export const toProfilePayload = (form = {}) => ({
 });
 
 export const toPasswordPayload = ({ current, next, confirm }) => ({
-  current_password: current,
+  ...(current ? { current_password: current } : {}),
   password: next,
   password_confirmation: confirm,
 });

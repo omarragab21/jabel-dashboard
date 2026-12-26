@@ -8,6 +8,7 @@ import {
   toAdminUserPayload,
   toAdminUserUpdatePayload,
 } from '../domain/adminManagement';
+import { isSuperAdmin } from '../domain/admins/adminAccount';
 import { toContactMessage } from '../domain/contacts/contactMessage';
 import { toWishlistItems } from '../domain/customers/wishlist';
 import { loadWalletPages, toWallet, toTransactionPayload } from '../domain/customers/wallet';
@@ -50,7 +51,22 @@ export const adminManagementService = {
     .then((users) => users.filter((user) => ['admin', 'super_admin'].includes(String(user.role).toLowerCase()))),
   getProfile: () => tijaraAdminApi.getProfile().then((response) => mapResponse(response, toAdminUser)),
   updateProfile: (payload) => tijaraAdminApi.updateProfile(payload),
-  changePassword: (payload) => tijaraAdminApi.changePassword(payload),
+  /**
+   * Sets the signed-in admin's password; the current one is optional. A server that still wants it (422 on
+   * `current_password`) is answered through the account's own user record, which only a super admin may edit; any other
+   * admin gets the code CURRENT_PASSWORD_REQUIRED and is asked for it.
+   */
+  changeOwnPassword: async (account, payload) => {
+    try {
+      await tijaraAdminApi.changePassword(payload);
+    } catch (error) {
+      const data = error?.response?.data;
+      const wantsCurrent = data?.errors?.current_password || /current.password/i.test(String(data?.message || ''));
+      if (!wantsCurrent || payload.current_password) throw error;
+      if (!isSuperAdmin(account)) throw Object.assign(new Error('CURRENT_PASSWORD_REQUIRED'), { code: 'CURRENT_PASSWORD_REQUIRED' });
+      await tijaraAdminApi.updateUser(account.id, toAdminUserUpdatePayload({ ...account, permissions: undefined, password: payload.password }));
+    }
+  },
 
   listSliders: (params = {}) => mapList(tijaraAdminApi.listSliders, toAdminSlider, params),
   createSlider: (form, image) => tijaraAdminApi.createSlider(toAdminSliderPayload(form), image).then((response) => mapResponse(response, toAdminSlider)),

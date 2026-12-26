@@ -27,9 +27,11 @@ const pwTouched = ref(false);
 const savingPassword = ref(false);
 const show = ref({ current: false, next: false, confirm: false });
 const pwServerError = ref('');
+// Turned on when the server refuses to change this account's password without the current one.
+const needCurrent = ref(false);
 
 const profileErrors = computed(() => (profileTouched.value ? validateProfileForm(form.value) : {}));
-const pwErrors = computed(() => (pwTouched.value ? validatePasswordChange(pw.value) : {}));
+const pwErrors = computed(() => (pwTouched.value ? validatePasswordChange(pw.value, { needCurrent: needCurrent.value }) : {}));
 const strength = computed(() => passwordStrength(pw.value.next));
 const strengthText = computed(() => [
   '', tx('ضعيفة', 'Weak'), tx('متوسطة', 'Fair'), tx('جيدة', 'Good'), tx('قوية', 'Strong'),
@@ -114,16 +116,19 @@ const resetProfile = () => {
 const savePassword = async () => {
   pwTouched.value = true;
   pwServerError.value = '';
-  if (Object.keys(validatePasswordChange(pw.value)).length || savingPassword.value) return;
+  if (Object.keys(validatePasswordChange(pw.value, { needCurrent: needCurrent.value })).length || savingPassword.value) return;
   savingPassword.value = true;
   try {
-    await adminManagementService.changePassword(toPasswordPayload(pw.value));
+    await adminManagementService.changeOwnPassword(account.value, toPasswordPayload(pw.value));
     pw.value = { current: '', next: '', confirm: '' };
     pwTouched.value = false;
     show.value = { current: false, next: false, confirm: false };
+    needCurrent.value = false;
     triggerAlert('تم تغيير كلمة المرور بنجاح');
   } catch (error) {
-    const text = serverErrorText(error, locale.value) || tx('تعذّر تغيير كلمة المرور', 'Could not change the password');
+    const askCurrent = error?.code === 'CURRENT_PASSWORD_REQUIRED';
+    if (askCurrent) { needCurrent.value = true; pwTouched.value = false; }
+    const text = (askCurrent && tx('الخادم يطلب كلمة المرور الحالية لهذا الحساب. اكتبها، أو اطلب من المدير الرئيسي تغييرها من صفحة «إدارة المديرين» إن نسيتها.', 'The server asks this account for its current password. Enter it, or ask the super admin to change it from “Administrators” if you forgot it.')) || serverErrorText(error, locale.value) || tx('تعذّر تغيير كلمة المرور', 'Could not change the password');
     pwServerError.value = text;
     triggerAlert(text, 'error');
   } finally {
@@ -193,7 +198,7 @@ const savePassword = async () => {
           <h3 class="card-title">{{ tx('تغيير كلمة المرور', 'Change password') }}</h3>
           <p class="card-sub">{{ tx(`استخدم ${PASSWORD_MIN} أحرف على الأقل، ويُفضّل مزيج من الحروف والأرقام والرموز.`, `Use at least ${PASSWORD_MIN} characters; a mix of letters, numbers and symbols is best.`) }}</p>
           <form class="form" novalidate @submit.prevent="savePassword">
-            <div class="form-group">
+            <div v-if="needCurrent" class="form-group">
               <label class="form-label" for="pw-current">{{ tx('كلمة المرور الحالية', 'Current password') }} <span class="req">*</span></label>
               <div class="password-wrap">
                 <input id="pw-current" v-model="pw.current" :type="show.current ? 'text' : 'password'" class="form-control ltr-text" :class="{ invalid: pwErrors.current }" autocomplete="current-password" data-testid="pw-current" />

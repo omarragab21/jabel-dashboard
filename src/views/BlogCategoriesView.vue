@@ -25,9 +25,9 @@
           <table class="loc-table" data-testid="categories-table">
             <thead>
               <tr>
+                <th class="col-drag" :title="tx('الترتيب', 'Order')"></th>
                 <th>{{ tx('الاسم', 'Name') }}</th>
                 <th>{{ tx('المقالات', 'Posts') }}</th>
-                <th>{{ tx('الترتيب', 'Order') }}</th>
                 <th>{{ tx('الحالة', 'Status') }}</th>
                 <th class="loc-th-actions">{{ tx('الإجراءات', 'Actions') }}</th>
               </tr>
@@ -36,10 +36,10 @@
               <tr v-for="n in 3" :key="n" class="loc-skeleton"><td v-for="c in 5" :key="c"><span /></td></tr>
             </tbody>
             <tbody v-else>
-              <tr v-for="item in categories" :key="item.id" :class="{ 'is-off': !item.is_active }" :data-testid="`category-row-${item.id}`">
+              <tr v-for="item in sorted" :key="item.id" class="data-row" :class="{ 'is-off': !item.is_active }" :data-testid="`category-row-${item.id}`" v-bind="drag.rowBindings(item)">
+                <td class="col-drag"><DragHandle :enabled="drag.enabled.value" v-bind="drag.handleBindings(item)" /></td>
                 <td><strong>{{ item.name_ar }}</strong><span class="loc-name-sub" dir="ltr">{{ item.name_en }}</span></td>
                 <td>{{ item.posts_count }}</td>
-                <td>{{ item.sort_order }}</td>
                 <td><span class="loc-switch-text" :class="item.is_active ? 'is-on' : 'is-off'">{{ item.is_active ? tx('ظاهر', 'Shown') : tx('مخفي', 'Hidden') }}</span></td>
                 <td>
                   <div class="loc-actions">
@@ -88,11 +88,7 @@
               <textarea v-show="lang === 'en'" id="bc-desc-en" v-model="form.description_en" class="loc-textarea" dir="ltr" rows="2" maxlength="2000"></textarea>
             </template>
           </BilingualField>
-          <div class="loc-row">
-            <div class="loc-field">
-              <label class="loc-label" for="bc-order">{{ tx('الترتيب', 'Order') }}</label>
-              <input id="bc-order" v-model="form.sort_order" class="loc-input" type="number" min="0" step="1" data-testid="category-order" />
-            </div>
+          <div>
             <label class="loc-switch" data-testid="category-active">
               <input v-model="form.is_active" type="checkbox" />
               <span class="loc-switch-track" aria-hidden="true"></span>
@@ -112,12 +108,16 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import EditorPage from '../components/EditorPage.vue';
 import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
 import { useEditorRoute } from '../composables/useEditorRoute';
 import { useLocationPage } from '../composables/useLocationPage';
+import { applyPositions, idSet, newFirst, orderPersisted, positionChanges, sortByOrder } from '../domain/reorder';
+import { reorderFailureMessage } from '../utils/reorderMessages';
+import { useDragReorder } from '../composables/useDragReorder';
+import DragHandle from '../components/DragHandle.vue';
 import blogService from '../services/blogService';
 import { ownEnglish } from '../utils/englishFallback';
 import { emptyCategoryForm, toCategoryPayload, validateCategoryForm } from '../domain/blog/blogPost';
@@ -129,18 +129,51 @@ const bilingual = provideBilingualForm();
 const categories = ref([]);
 const loading = ref(false);
 const loadError = ref('');
-const load = async () => {
-  loading.value = true;
+const sorted = computed(() => sortByOrder(categories.value));
+const load = async ({ silent = false, strict = false } = {}) => {
+  if (!silent) loading.value = true;
   loadError.value = '';
   try {
-    categories.value = (await blogService.listCategories()).sort((a, b) => a.sort_order - b.sort_order);
+    categories.value = await blogService.listCategories();
   } catch (error) {
+    if (strict) throw error;
+    if (silent) return;
     loadError.value = errorText(error);
   } finally {
     loading.value = false;
   }
 };
-onMounted(load);
+onMounted(() => load());
+
+// Drag and drop: the new order shows at once and is saved as positions 1..N (sort_order). If the server does not take
+// it, every row goes back to where it was and a message says why. `quiet` is the same without messages.
+const reorderCategories = async (list, { quiet = false } = {}) => {
+  const changes = positionChanges(list);
+  if (!changes.length) return;
+  const rollback = applyPositions(changes);
+  try {
+    for (const { item, position } of changes) await blogService.updateCategory(item.id, toCategoryPayload({ ...item, sort_order: position }));
+    await load({ silent: true, strict: true });
+    if (!orderPersisted(list, categories.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
+    if (!quiet) notify(tx('تم تحديث ترتيب التصنيفات', 'Categories order updated'));
+  } catch (error) {
+    rollback();
+    if (!quiet) notify(reorderFailureMessage(error), 'error');
+    await load({ silent: true });
+  }
+};
+
+// A new item comes first in the list.
+const placeNewFirst = async (known) => {
+  await load({ silent: true });
+  await reorderCategories(newFirst(sorted.value, known), { quiet: true });
+};
+
+const drag = useDragReorder({
+  canDrag: computed(() => categories.value.length > 1),
+  siblings: () => sorted.value,
+  onReorder: (list) => reorderCategories(list),
+});
 
 const showForm = ref(false);
 const editing = ref(null);
@@ -187,8 +220,9 @@ const submit = async () => {
     if (editing.value) await blogService.updateCategory(editing.value.id, payload);
     else await blogService.createCategory(payload);
     notify(tx('تم حفظ التصنيف', 'Category saved'));
+    const known = editing.value ? null : idSet(categories.value);
     showForm.value = false;
-    load();
+    if (known) placeNewFirst(known); else load();
   } catch (error) {
     formError.value = errorText(error, tx('تعذر حفظ التصنيف', 'Could not save the category'));
   } finally {

@@ -55,3 +55,14 @@ export const applyPositions = (changes = [], field = 'sort_order') => {
   changes.forEach(({ item, position }) => { item[field] = position; });
   return () => previous.forEach(([item, value]) => { item[field] = value; });
 };
+
+/**
+ * `list` with the rows that were not there before (`knownIds`: the ids known before the save) moved to the top: a
+ * new item always comes first.
+ */
+export const newFirst = (list = [], knownIds = new Set()) => {
+  const isNew = (item) => !knownIds.has(String(item.id));
+  return [...list.filter(isNew), ...list.filter((item) => !isNew(item))];
+};
+
+export const idSet = (list = []) => new Set(list.map((item) => String(item.id)));

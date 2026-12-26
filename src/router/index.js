@@ -124,6 +124,9 @@ const routes = [
       // News bar lines (/v1/dashboard/new-paper-lines) and the uploaded site images (/v1/dashboard/site-images).
       ...editorRoutes('settings/newsbar', 'Settings-newsbar', () => import('../views/NewsLinesView.vue')),
       ...editorRoutes('settings/site-images', 'Settings-site-images', () => import('../views/SiteImagesView.vue')),
+      { path: 'settings/careers', name: 'Settings-careers', component: () => import('../views/CareersView.vue') },
+      { path: 'settings/contact-subjects', name: 'Settings-contact-subjects', component: () => import('../views/NamedListView.vue'), meta: { namedList: 'contactSubjects' } },
+      { path: 'mobile-settings/onboarding', name: 'MobileSettings-onboarding', component: () => import('../views/OnboardingView.vue') },
       // Privacy policy and terms live in Firebase until the backend exposes them.
       { path: 'settings/privacy', name: 'Settings-privacy', component: () => import('../views/LegalPageView.vue'), meta: { legalPage: 'privacy' } },
       { path: 'settings/terms', name: 'Settings-terms', component: () => import('../views/LegalPageView.vue'), meta: { legalPage: 'terms' } },

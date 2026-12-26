@@ -4,6 +4,7 @@ import { reactive, ref } from 'vue';
 import { useAdminText } from './useAdminText';
 import { useDialog } from './useDialog';
 import { apiErrorMessage } from '../utils/apiMessage';
+import { localizeMessage } from '../utils/uiMessages';
 
 /** Laravel 422 `errors` as { field: 'first message' }, each message in the same words the toasts use. */
 export const serverFieldErrors = (error) => {
@@ -30,7 +31,7 @@ export function useLocationPage() {
     toastTimer = setTimeout(() => { toast.show = false; }, 3200);
   };
 
-  const errorText = (error, fallback) => apiErrorMessage(error, fallback || tx('حدث خطأ غير متوقع. حاول مرة أخرى.', 'Something went wrong. Please try again.'));
+  const errorText = (error, fallback) => localizeMessage(apiErrorMessage(error, fallback || tx('حدث خطأ غير متوقع. حاول مرة أخرى.', 'Something went wrong. Please try again.')));
 
   const isPending = (id) => pendingIds.value.has(id);
   const setPending = (id, on) => {

@@ -92,9 +92,6 @@ const filteredSliders = computed(() => {
         .some((text) => String(text || '').toLowerCase().includes(q)));
 });
 
-// The positions the form offers: 1..N for an existing slider, 1..N+1 when adding a new one.
-const positionOptions = computed(() => Array.from({ length: sliders.value.length + (isEditing.value ? 0 : 1) }, (_, i) => i + 1));
-
 const isReordering = ref(false);
 
 const toUpdateForm = (slider, extra = {}) => ({
@@ -196,7 +193,8 @@ onMounted(async () => {
 // Form Actions
 const openAddModal = () => {
     isEditing.value = false;
-    form.value = { ...initialForm, order: sliders.value.length + 1 };
+    // A new slide comes first; its place is changed later by dragging it in the list.
+    form.value = { ...initialForm, order: 1 };
     previewImage.value = null;
     imageFile.value = null;
     bilingual.reset();
@@ -293,7 +291,7 @@ const submitForm = async () => {
     try {
         const editingId = currentSlider.value?.id;
         const knownIds = new Set(sliders.value.map((slider) => slider.id));
-        const wantedPosition = Number(form.value.order) || sliders.value.length + (isEditing.value ? 0 : 1);
+        const wantedPosition = Number(form.value.order) || 1;
         const savedSlider = isEditing.value
             ? await adminManagementService.updateSlider(editingId, form.value, imageFile.value)
             : await adminManagementService.createSlider(form.value, imageFile.value);
@@ -557,7 +555,7 @@ const bulkActions = computed(() => [
                     <small>{{ tx('يفضل مقاس كبير (مثلاً 1920x800)', 'Large size recommended (e.g. 1920x800)') }}</small>
                  </div>
               </div>
-              <div v-if="previewImage" style="margin-top: 0.625rem; text-align: center;"><ImageCropButton @crop="recropCurrentImage" /></div>
+              <div v-if="previewImage" style="margin-top: 0.625rem;"><ImageCropButton @crop="recropCurrentImage" /></div>
               <input type="file" ref="imageInput" @change="handleImageChange" hidden accept="image/*" />
               <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />
            </div>
@@ -602,12 +600,6 @@ const bulkActions = computed(() => [
            </div>
 
            <div class="form-row mb-4">
-              <div class="form-group flex-1">
-                 <label class="form-label">{{ tx('الترتيب', 'Position') }}</label>
-                 <select v-model.number="form.order" class="form-control" data-testid="slider-position-select">
-                    <option v-for="position in positionOptions" :key="position" :value="position">{{ position }}</option>
-                 </select>
-              </div>
               <div class="form-group flex-1">
                  <label class="form-label">{{ tx('الحالة', 'Status') }}</label>
                  <select v-model="form.status" class="form-control">
@@ -701,6 +693,7 @@ const bulkActions = computed(() => [
 </template>
 
 <style scoped>
+.form-hint { margin: 6px 0 16px; font-size: 0.8rem; color: var(--text-secondary, #64748b); }
 .sliders-page { font-family: 'IBM Plex Sans Arabic', sans-serif; direction: inherit; }
 
 /* Header */
@@ -812,7 +805,7 @@ const bulkActions = computed(() => [
 
 .upload-area { position: relative; }
 .upload-label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-main); }
-.image-preview-box { width: 100%; aspect-ratio: 16/7; background: var(--bg-main); border: 2px dashed var(--border-color); border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; transition: 0.3s; }
+.image-preview-box { width: 100%; max-width: 420px; aspect-ratio: 16/7; background: var(--bg-main); border: 2px dashed var(--border-color); border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; transition: 0.3s; }
 .image-preview-box:hover { border-color: var(--primary); background: var(--bg-card); }
 .image-preview-box img { width: 100%; height: 100%; object-fit: cover; }
 .upload-placeholder { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #6b7280; text-align: center; padding: 20px; }

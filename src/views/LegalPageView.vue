@@ -3,6 +3,7 @@ import { localizeMessage } from '../utils/uiMessages';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAdminText } from '../composables/useAdminText';
+import { useUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useDialog } from '../composables/useDialog';
 import { LEGAL_PAGE_IDS, loadLegalPage, saveLegalPage } from '../services/legalPages';
 import ImageCropModal from '../components/ImageCropModal.vue';
@@ -11,6 +12,7 @@ import { useImageCrop } from '../composables/useImageCrop';
 import { safeObjectUrl, sanitizeAssetUrl } from '../utils/adminSecurity';
 import BilingualField from '../components/BilingualField.vue';
 import api from '../config/axios';
+import { cloneForm, sameForm } from '../domain/formSnapshot';
 import { normalizeHeroColor, heroProblem, DEFAULT_HERO_COLOR } from '../domain/legalHero';
 
 const route = useRoute();
@@ -48,6 +50,7 @@ const bannerMeta = computed(() => ({
 }[pageId.value]));
 
 const page = ref({ hero_type: 'color', hero_image: '', hero_color: DEFAULT_HERO_COLOR, updated_at: '', tagline_ar: '', tagline_en: '', banner: { title_ar: '', title_en: '', text_ar: '', text_en: '' }, sections: [] });
+const saved = ref(cloneForm(page.value)); // the page as it was loaded or saved
 const loading = ref(true);
 const loadFailed = ref(false);
 const savedBefore = ref(true);
@@ -63,6 +66,7 @@ const load = async () => {
     try {
         const result = await loadLegalPage(pageId.value);
         page.value = result.page;
+        saved.value = cloneForm(result.page);
         savedBefore.value = result.saved;
     } catch (error) {
         console.error('Failed to load legal page', error);
@@ -140,6 +144,16 @@ const triggerAlert = (message, type = 'success') => {
     alert.value = { show: true, message: localizeMessage(message), type };
     setTimeout(() => { alert.value.show = false; }, 3000);
 };
+
+useUnsavedChanges({
+    dirty: computed(() => !loading.value && !sameForm(page.value, saved.value)),
+    saving: isSaving,
+    notify: triggerAlert,
+    discard: () => {
+        page.value = cloneForm(saved.value);
+        heroPreview.value = safeObjectUrl(null, heroPreview.value) || '';
+    },
+});
 
 const validate = () => {
     if (!/^\d{4}-\d{2}$/.test(page.value.updated_at)) return tx('حدد شهر آخر تحديث', 'Pick the last-updated month');

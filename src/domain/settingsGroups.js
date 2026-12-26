@@ -2,7 +2,7 @@
 // The app's own pages are the third group (domain/mobileSettings.js). tests/settingsRules.test.js compares them.
 export const SETTINGS_GROUPS = Object.freeze([
   { key: 'general', label: ['الإعدادات العامة', 'General settings'], sections: ['general', 'contact', 'location', 'commerce', 'about', 'privacy', 'terms', 'returns', 'faq'] },
-  { key: 'website', label: ['إعدادات الموقع', 'Website settings'], sections: ['homepage', 'producttabs', 'branding', 'seo', 'site-images', 'status', 'preview'] },
+  { key: 'website', label: ['إعدادات الموقع', 'Website settings'], sections: ['homepage', 'producttabs', 'branding', 'careers', 'contact-subjects', 'seo', 'status', 'preview'] },
 ]);
 
 /** [Arabic, English] name of the group a settings page is in. */

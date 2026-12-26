@@ -7,7 +7,7 @@
 // development and rewritten by vercel.json in production).
 
 export const CROP_ASPECT_PRESETS = Object.freeze([
-  { id: '1:1', labelAr: 'مربع (1:1)', labelEn: 'Square (1:1)', subLabelAr: 'مناسب للشعار واللوجو والمنتجات', subLabelEn: 'For logos and products', ratio: 1, targetWidth: 800, targetHeight: 800 },
+  { id: '1:1', labelAr: 'مربع (1:1)', labelEn: 'Square (1:1)', subLabelAr: 'مناسب للشعار والمنتجات', subLabelEn: 'For logos and products', ratio: 1, targetWidth: 800, targetHeight: 800 },
   { id: '2:3', labelAr: 'بطاقة طولية (2:3)', labelEn: 'Portrait card (2:3)', subLabelAr: 'مناسب لبطاقات الأقسام والعروض في الصفحة الرئيسية', subLabelEn: 'For category and offer cards on the home page', ratio: 2 / 3, targetWidth: 840, targetHeight: 1260 },
   { id: '16:9', labelAr: 'عرضي قياسي (16:9)', labelEn: 'Widescreen (16:9)', subLabelAr: 'مناسب لصفحات العروض والبانرات', subLabelEn: 'For offers and banners', ratio: 16 / 9, targetWidth: 1200, targetHeight: 675 },
   { id: '9:16', labelAr: 'طولي / ستوري (9:16)', labelEn: 'Story (9:16)', subLabelAr: 'مناسب لقصص الجوال والشاشات الرأسية', subLabelEn: 'For mobile stories and vertical screens', ratio: 9 / 16, targetWidth: 720, targetHeight: 1280 },

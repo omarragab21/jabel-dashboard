@@ -37,6 +37,13 @@ const KNOWN = [
   [/server error|internal server|whoops|something went wrong/i, 'حدث خطأ في الخادم. حاول مرة أخرى لاحقًا.'],
 ];
 
+// A 5xx is the server's own failure: the sentences that blame the picked file are not used for it.
+const BLAMES_FILE = new Set([
+  'ملف الصورة غير مدعوم. استخدم صورة بصيغة JPG أو PNG أو WEBP.',
+  'تعذر رفع الملف. تأكد من نوعه وحجمه وحاول مرة أخرى.',
+]);
+const UPLOAD_SERVER_ERROR = 'تعذر رفع الملف بسبب خطأ في الخادم. حاول مرة أخرى لاحقًا.';
+
 const translate = (text) => {
   const raw = String(text || '').trim();
   if (!raw) return '';
@@ -63,7 +70,7 @@ export const apiErrorMessage = (error, fallback = 'حدث خطأ غير متوق
   if (fromField) return fromField;
   if (raw && LINKED.test(raw)) return fallback;
   const known = translate(raw);
-  if (known) return known;
+  if (known) return status >= 500 && BLAMES_FILE.has(known) ? UPLOAD_SERVER_ERROR : known;
   if (status === 401) return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
   if (status === 403) return 'ليست لديك صلاحية لتنفيذ هذا الإجراء.';
   if (status === 404) return 'العنصر المطلوب لم يعد موجودًا. حدّث الصفحة وحاول مرة أخرى.';

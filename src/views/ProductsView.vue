@@ -103,10 +103,9 @@
 
     <!-- Table -->
     <div class="table-container">
-      <table class="data-table" data-col-key="products" :data-bulk-table="bulk.tableId">
+      <table class="data-table" data-col-key="products">
         <thead>
           <tr>
-            <th class="bulk-col"><input type="checkbox" class="bulk-check" :checked="bulk.allSelected" :indeterminate="bulk.someSelected" :aria-label="tx('تحديد الكل', 'Select all')" data-testid="bulk-all" @change="bulk.toggleAll()" /></th>
             <th class="col-name">{{ tx('المنتج', 'Product') }}</th>
             <th class="col-price">{{ tx('السعر', 'Price') }}</th>
             <th class="col-stock">{{ tx('المخزون', 'Stock') }}</th>
@@ -116,11 +115,10 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-if="loading" class="state-row"><td colspan="7">{{ tx('جاري التحميل...', 'Loading...') }}</td></tr>
-          <tr v-else-if="filteredProducts.length === 0" class="state-row"><td colspan="7">{{ tx('لا توجد منتجات مطابقة', 'No matching products found') }}</td></tr>
+          <tr v-if="loading" class="state-row"><td colspan="6">{{ tx('جاري التحميل...', 'Loading...') }}</td></tr>
+          <tr v-else-if="filteredProducts.length === 0" class="state-row"><td colspan="6">{{ tx('لا توجد منتجات مطابقة', 'No matching products found') }}</td></tr>
           <template v-else>
-            <tr v-for="prod in filteredProducts" :key="prod.id" class="data-row" :class="{ 'is-selected': bulk.isSelected(prod.id) }" :data-bulk-id="prod.id">
-              <td class="bulk-col" @click.stop><input type="checkbox" class="bulk-check" :checked="bulk.isSelected(prod.id)" :aria-label="tx('تحديد', 'Select')" data-testid="bulk-row" @click="bulk.toggle(prod.id, $event)" /></td>
+            <tr v-for="prod in filteredProducts" :key="prod.id" class="data-row">
               <td class="col-name">
                 <div class="prod-name-cell">
                   <div class="prod-image">
@@ -173,7 +171,6 @@
         </tbody>
       </table>
     </div>
-    <BulkActionBar :bulk="bulk" :actions="bulkActions" file-name="products" />
 
     <!-- Pagination -->
     <div class="pagination-container" v-if="totalProductsCount > 0">
@@ -603,53 +600,6 @@
       </div><!-- /editor-body -->
     </section>
 
-    <!-- Bulk "change category": pick the target category for the ticked products -->
-    <div class="modal-overlay" v-if="bulkCategoryPicker.open" @click.self="closeBulkCategoryPicker(null)" data-testid="bulk-category-dialog">
-      <div class="modal-content bulk-category-box" role="dialog" aria-modal="true">
-        <h3 class="bulk-category-title">{{ tx('نقل المنتجات المحددة إلى قسم', 'Move selected products to a category') }}</h3>
-        <select v-model="bulkCategoryPicker.value" class="form-select" data-testid="bulk-category-select">
-          <option value="">{{ tx('اختر القسم', 'Choose a category') }}</option>
-          <option v-for="c in categoryFilterOptions" :key="c.id" :value="c.id">{{ c.label }}</option>
-        </select>
-        <div class="bulk-category-footer">
-          <button type="button" class="btn-cancel bulk-category-btn" @click="closeBulkCategoryPicker(null)">{{ tx('إلغاء', 'Cancel') }}</button>
-          <button type="button" class="add-btn bulk-category-btn" :disabled="!bulkCategoryPicker.value" data-testid="bulk-category-confirm" @click="closeBulkCategoryPicker(bulkCategoryPicker.value)">{{ tx('نقل', 'Move') }}</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bulk "set brand": pick the brand for the ticked products -->
-    <div class="modal-overlay" v-if="bulkBrandPicker.open" @click.self="closeBulkBrandPicker(null)" data-testid="bulk-brand-dialog">
-      <div class="modal-content bulk-category-box" role="dialog" aria-modal="true">
-        <h3 class="bulk-category-title">{{ tx('تعيين علامة تجارية للمنتجات المحددة', 'Set a brand for the selected products') }}</h3>
-        <select v-model="bulkBrandPicker.value" class="form-select" data-testid="bulk-brand-select">
-          <option value="">{{ tx('اختر العلامة التجارية', 'Choose a brand') }}</option>
-          <option v-for="b in brandOptions" :key="b.id" :value="String(b.id)">{{ b.label }}</option>
-        </select>
-        <div class="bulk-category-footer">
-          <button type="button" class="btn-cancel bulk-category-btn" @click="closeBulkBrandPicker(null)">{{ tx('إلغاء', 'Cancel') }}</button>
-          <button type="button" class="add-btn bulk-category-btn" :disabled="!bulkBrandPicker.value" data-testid="bulk-brand-confirm" @click="closeBulkBrandPicker(bulkBrandPicker.value)">{{ tx('تعيين', 'Set') }}</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bulk: link an add-on (e.g. gift wrapping) to the selected products, or take it off them -->
-    <div class="modal-overlay" v-if="bulkAddonPicker.open" @click.self="closeBulkAddonPicker(null)" data-testid="bulk-addon-dialog">
-      <div class="modal-content bulk-category-box" role="dialog" aria-modal="true">
-        <h3 class="bulk-category-title">{{ bulkAddonPicker.attach ? tx('ربط إضافة بالمنتجات المحددة', 'Link an add-on to the selected products') : tx('إزالة إضافة من المنتجات المحددة', 'Remove an add-on from the selected products') }}</h3>
-        <p v-if="addonOptionsLoading" class="addons-empty">{{ tx('جاري تحميل الإضافات...', 'Loading add-ons...') }}</p>
-        <select v-else v-model="bulkAddonPicker.value" class="form-select" data-testid="bulk-addon-select">
-          <option value="">{{ tx('اختر الإضافة', 'Choose an add-on') }}</option>
-          <option v-for="addon in addonOptions" :key="addon.id" :value="String(addon.id)">{{ addonName(addon) }} ({{ addonPriceLabel(addon, tx) }})</option>
-        </select>
-        <small class="featured-hint">{{ tx('تنطبق على كل متغيرات كل منتج محدد.', 'Applies to every variant of each selected product.') }}</small>
-        <div class="bulk-category-footer">
-          <button type="button" class="btn-cancel bulk-category-btn" @click="closeBulkAddonPicker(null)">{{ tx('إلغاء', 'Cancel') }}</button>
-          <button type="button" class="add-btn bulk-category-btn" :disabled="!bulkAddonPicker.value" data-testid="bulk-addon-confirm" @click="closeBulkAddonPicker(bulkAddonPicker.value)">{{ bulkAddonPicker.attach ? tx('ربط', 'Link') : tx('إزالة', 'Remove') }}</button>
-        </div>
-      </div>
-    </div>
-
     <!-- View Modal Details -->
     <div class="modal-overlay" v-if="showViewModal" @click.self="showViewModal = false;">
       <div class="modal-content view-content no-padding-top">
@@ -781,8 +731,6 @@
 <script setup>
 import { ownEnglish } from '../utils/englishFallback';
 import { hasBothLanguages } from '../domain/catalog/productLanguages';
-import BulkActionBar from '../components/BulkActionBar.vue';
-import { useBulkSelection } from '../composables/useBulkSelection';
 import ColumnPicker from '../components/ColumnPicker.vue';
 import { localizeMessage } from '../utils/uiMessages';
 import { useCurrencyLabel } from '../composables/useCurrencyLabel';
@@ -797,7 +745,7 @@ import { useAdminText } from '../composables/useAdminText';
 import adminCatalogService from '../application/adminCatalogService';
 import { PRODUCT_IMAGE_PLACEHOLDER, productCategoryName, toLines, toProductPayload, validateProductImages } from '../domain/catalog/adminCatalog';
 import { addonLabel } from '../domain/addons/addons';
-import { addonIdsValue, addonPriceLabel, productAddonIds, variantAddonMap, variantAddonUpdates, variantsDiffer, withAddon } from '../domain/addons/productAddons';
+import { addonIdsValue, addonPriceLabel, productAddonIds, variantAddonMap, variantAddonUpdates, variantsDiffer } from '../domain/addons/productAddons';
 import { loadSavedProductTabs } from '../services/productTabs';
 import { sourceTitle } from '../domain/productTabs';
 import { dedupeColorOptions, isColorAttribute, normalizeProductAttributes } from '../utils/productAttributes';
@@ -832,7 +780,7 @@ const localizedName = (item, fallback = '') => {
 // States
 const products = ref([]);
 const categories = ref([]);
-// Brands for the product's brand field, the list filter and the bulk "set brand" action (active ones, plus the one the product has).
+// Brands for the product's brand field, and the list filter (active ones, plus the one the product has).
 const brands = ref([]);
 const brandOptions = computed(() => brands.value
   .filter((brand) => brand.is_active || String(brand.id) === String(form.value.brand_id))
@@ -2083,108 +2031,6 @@ const confirmDelete = async (prod) => {
   }
 };
 
-// Bulk actions on the ticked rows (checkbox column + BulkActionBar). Each one is a single request to
-// POST /v1/dashboard/products/actions with { action, target_ids, inputs }.
-const bulk = useBulkSelection(() => filteredProducts.value);
-const isActiveProduct = (p) => p.status === 'active';
-const isFeaturedProduct = (p) => [true, 1, '1', 'true'].includes(p.is_featured);
-const bulkBrandPicker = ref({ open: false, value: '' });
-let bulkBrandResolve = null;
-const closeBulkBrandPicker = (value) => {
-  bulkBrandPicker.value.open = false;
-  const resolve = bulkBrandResolve;
-  bulkBrandResolve = null;
-  if (resolve) resolve(value);
-};
-const askBulkBrand = () => new Promise((resolve) => {
-  bulkBrandResolve = resolve;
-  bulkBrandPicker.value = { open: true, value: '' };
-});
-const bulkCategoryPicker = ref({ open: false, value: '' });
-let bulkCategoryResolve = null;
-const closeBulkCategoryPicker = (value) => {
-  bulkCategoryPicker.value.open = false;
-  const resolve = bulkCategoryResolve;
-  bulkCategoryResolve = null;
-  if (resolve) resolve(value);
-};
-const askBulkCategory = () => new Promise((resolve) => {
-  bulkCategoryResolve = resolve;
-  bulkCategoryPicker.value = { open: true, value: '' };
-});
-const refreshAfterBulk = () => { fetchProducts(); fetchStats(); };
-// Add-ons in bulk: the API has no bulk action for them, so each product's variants are updated one by one.
-const bulkAddonPicker = ref({ open: false, value: '', attach: true });
-let bulkAddonResolve = null;
-let bulkAddonId = null;
-const closeBulkAddonPicker = (value) => {
-  bulkAddonPicker.value.open = false;
-  const resolve = bulkAddonResolve;
-  bulkAddonResolve = null;
-  if (resolve) resolve(value);
-};
-const askBulkAddon = (attach) => new Promise((resolve) => {
-  bulkAddonResolve = resolve;
-  bulkAddonPicker.value = { open: true, value: '', attach };
-  loadAddonOptions();
-});
-const bulkAddonEach = (attach) => async (row) => {
-  const variants = await adminCatalogService.listVariants(row.id);
-  const list = Array.isArray(variants) && variants.length ? variants : [{ id: row.id, is_main: true, addons: row.addons }];
-  const productId = list.find((variant) => variant.is_main)?.id ?? row.id;
-  for (const variant of list) {
-    const current = productAddonIds(variant);
-    const next = withAddon(current, bulkAddonId, attach);
-    if (next.length === current.length && next.every((id) => current.includes(id))) continue;
-    await adminCatalogService.updateVariant(productId, variant.id, { addon_ids: addonIdsValue(next) });
-  }
-};
-const bulkProducts = (action) => (rows, inputs) => adminCatalogService.bulkProductAction(action, rows.map((p) => p.id), inputs);
-const bulkActions = computed(() => [
-  { key: 'activate', label: tx('تفعيل', 'Activate'), icon: 'check', applies: (p) => !isActiveProduct(p),
-    all: bulkProducts('activate'), done: refreshAfterBulk, success: (n) => tx(`تم تفعيل ${n} منتج`, `${n} products activated`) },
-  { key: 'deactivate', label: tx('إيقاف', 'Deactivate'), icon: 'ban', applies: isActiveProduct,
-    all: bulkProducts('deactivate'), done: refreshAfterBulk, success: (n) => tx(`تم إيقاف ${n} منتج`, `${n} products deactivated`) },
-  { key: 'feature', label: tx('تمييز', 'Feature'), icon: 'star', applies: (p) => !isFeaturedProduct(p),
-    all: bulkProducts('feature'), done: refreshAfterBulk, success: (n) => tx(`تم تمييز ${n} منتج`, `${n} products featured`) },
-  { key: 'unfeature', label: tx('إلغاء التمييز', 'Unfeature'), icon: 'star', applies: isFeaturedProduct,
-    all: bulkProducts('unfeature'), done: refreshAfterBulk, success: (n) => tx(`تم إلغاء تمييز ${n} منتج`, `${n} products unfeatured`) },
-  { key: 'change_category', label: tx('نقل لقسم', 'Move to category'), icon: 'folder',
-    prepare: async () => {
-      const categoryId = await askBulkCategory();
-      return categoryId ? { category_id: Number(categoryId) } : null;
-    },
-    all: bulkProducts('change_category'), done: refreshAfterBulk, success: (n) => tx(`تم نقل ${n} منتج`, `${n} products moved`) },
-  { key: 'change_brand', label: tx('تعيين علامة', 'Set brand'), icon: 'folder',
-    prepare: async () => {
-      const brandId = await askBulkBrand();
-      return brandId ? { brand_id: Number(brandId) } : null;
-    },
-    all: bulkProducts('change_brand'), done: refreshAfterBulk, success: (n) => tx(`تم تعيين العلامة لـ ${n} منتج`, `Brand set for ${n} products`) },
-  { key: 'remove_brand', label: tx('إزالة العلامة', 'Remove brand'), icon: 'ban', applies: (p) => Boolean(p.brand_id),
-    all: bulkProducts('remove_brand'), done: refreshAfterBulk, success: (n) => tx(`تمت إزالة العلامة من ${n} منتج`, `Brand removed from ${n} products`) },
-  { key: 'link_addon', label: tx('ربط إضافة', 'Link add-on'), icon: 'check',
-    prepare: async () => {
-      const addonId = await askBulkAddon(true);
-      bulkAddonId = addonId;
-      return addonId ? { addon_id: addonId } : null;
-    },
-    each: bulkAddonEach(true), done: refreshAfterBulk, success: (n) => tx(`تم ربط الإضافة بـ ${n} منتج`, `Add-on linked to ${n} products`) },
-  { key: 'unlink_addon', label: tx('إزالة إضافة', 'Remove add-on'), icon: 'ban',
-    prepare: async () => {
-      const addonId = await askBulkAddon(false);
-      bulkAddonId = addonId;
-      return addonId ? { addon_id: addonId } : null;
-    },
-    each: bulkAddonEach(false), done: refreshAfterBulk, success: (n) => tx(`تمت إزالة الإضافة من ${n} منتج`, `Add-on removed from ${n} products`) },
-  { key: 'delete', label: tx('حذف', 'Delete'), icon: 'trash', tone: 'danger',
-    confirm: (rows) => tx(
-      `سيتم حذف ${rows.length} منتج نهائيًا. المنتجات المرتبطة بطلبات سابقة سيتم تعطيلها وإخفاؤها من المتجر بدلاً من حذفها.`,
-      `Delete ${rows.length} products? Products linked to existing orders will be deactivated and hidden from the store instead.`,
-    ),
-    all: bulkProducts('delete'), done: refreshAfterBulk, success: (n) => tx(`تم حذف ${n} منتج`, `${n} products deleted`) },
-]);
-
 // ── Editor URLs ──────────────────────────────────────────────────────────────
 // The add / edit pages have their own address, so a refresh or a shared link lands on the same page:
 //   /admin/products              the list
@@ -2255,11 +2101,6 @@ watch(() => route.fullPath, () => {
 </script>
 
 <style scoped>
-.bulk-category-box { width: min(420px, 100%); padding: 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
-.bulk-category-title { margin: 0; font-size: 1rem; font-weight: 800; color: #111827; }
-.bulk-category-footer { display: flex; gap: 0.6rem; }
-.bulk-category-btn { flex: 1; justify-content: center; padding: 0.7rem; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 700; }
-.bulk-category-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .points-hint { margin: 0 0 0.5rem; font-size: 0.78rem; color: #9ca3af; }
 .points-group { margin-bottom: 1.25rem; }
 .overview-box { position: relative; }

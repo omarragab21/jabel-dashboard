@@ -438,7 +438,7 @@ import { useDialog } from '../composables/useDialog';
 import { useImageCrop } from '../composables/useImageCrop';
 import { useDragReorder } from '../composables/useDragReorder';
 import DragHandle from '../components/DragHandle.vue';
-import { sortByOrder, positionChanges, orderPersisted, applyPositions } from '../domain/reorder';
+import { sortByOrder, positionChanges, orderPersisted, applyPositions, newFirst, idSet } from '../domain/reorder';
 import { reorderFailureMessage } from '../utils/reorderMessages';
 import { safeObjectUrl, sanitizeAssetUrl } from '../utils/adminSecurity';
 import BilingualField from '../components/BilingualField.vue';
@@ -664,7 +664,8 @@ useEditorRoute({
 // keeps its own position 1..N (sort_order). Off while a search or filter hides part of the list.
 // The table shows the new order at once. If the API does not take it, every row slides back to where it was and a
 // message says why; if it does, the rows simply stay.
-const reorderOffers = async (list) => {
+// `quiet` saves without messages.
+const reorderOffers = async (list, { quiet = false } = {}) => {
   const changes = positionChanges(list);
   if (!changes.length) return;
   const rollback = applyPositions(changes);
@@ -673,18 +674,24 @@ const reorderOffers = async (list) => {
     for (const { item, position } of changes) await adminCatalogService.updateOffer(item.id, { sort_order: position });
     await fetchOffers({ silent: true, strict: true });
     if (!orderPersisted(list, offers.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
-    triggerAlert('تم تحديث ترتيب العروض');
+    if (!quiet) triggerAlert('تم تحديث ترتيب العروض');
   } catch (error) {
     rollback();
-    triggerAlert(reorderFailureMessage(error), 'error');
+    if (!quiet) triggerAlert(reorderFailureMessage(error), 'error');
     await fetchOffers({ silent: true });
   }
+};
+
+// A new offer comes first in the list.
+const placeNewFirst = async (known) => {
+  await fetchOffers({ silent: true });
+  await reorderOffers(newFirst(sortedOffers.value, known), { quiet: true });
 };
 
 const drag = useDragReorder({
   canDrag: computed(() => !hasFilters.value && offers.value.length > 1),
   siblings: () => sortedOffers.value,
-  onReorder: reorderOffers,
+  onReorder: (list) => reorderOffers(list),
 });
 
 // Product picker
@@ -732,9 +739,10 @@ const saveOffer = async () => {
       clearFilters();
       triggerAlert('تم إنشاء العرض بنجاح');
     }
+    const known = editingId.value ? null : idSet(offers.value);
     showModal.value = false;
     // The list stays on screen while it is read again.
-    await fetchOffers({ silent: offers.value.length > 0 });
+    if (known) await placeNewFirst(known); else await fetchOffers({ silent: offers.value.length > 0 });
   } catch (error) {
     triggerAlert(serverMessage(error, 'فشل حفظ العرض'), 'error');
   } finally {

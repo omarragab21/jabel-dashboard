@@ -91,12 +91,12 @@
         <thead>
           <tr>
             <th class="bulk-col"><input type="checkbox" class="bulk-check" :checked="bulk.allSelected" :indeterminate="bulk.someSelected" :aria-label="tx('تحديد الكل', 'Select all')" data-testid="bulk-all" @change="bulk.toggleAll()" /></th>
-            <th class="col-logo">{{ tx('اللوجو', 'Logo') }}</th>
+            <th class="col-drag" :title="tx('الترتيب', 'Order')"></th>
+            <th class="col-logo">{{ tx('الشعار', 'Logo') }}</th>
             <th class="col-name">{{ tx('اسم العلامة التجارية', 'Brand Name') }}</th>
             <th class="col-products">{{ tx('المنتجات', 'Products') }}</th>
             <th class="col-featured">{{ tx('مميزة', 'Featured') }}</th>
             <th class="col-status">{{ tx('الحالة', 'Status') }}</th>
-            <th class="col-order">{{ tx('الترتيب', 'Sort Order') }}</th>
             <th class="col-actions">{{ tx('الإجراءات', 'Actions') }}</th>
           </tr>
         </thead>
@@ -114,8 +114,9 @@
             <td colspan="8"><div class="empty-center">{{ tx('لا توجد علامات تجارية مطابقة للبحث', 'No brands match your search') }}</div></td>
           </tr>
           <template v-else>
-            <tr v-for="brand in filteredBrands" :key="brand.id" class="data-row" data-testid="brand-row" :class="{ 'is-selected': bulk.isSelected(brand.id) }" :data-bulk-id="brand.id">
+            <tr v-for="brand in filteredBrands" :key="brand.id" class="data-row" data-testid="brand-row" :class="{ 'is-selected': bulk.isSelected(brand.id) }" :data-bulk-id="brand.id" v-bind="drag.rowBindings(brand)">
               <td class="bulk-col"><input type="checkbox" class="bulk-check" :checked="bulk.isSelected(brand.id)" :aria-label="tx('تحديد', 'Select')" @click="bulk.toggle(brand.id, $event)" /></td>
+              <td class="col-drag"><DragHandle :enabled="drag.enabled.value" v-bind="drag.handleBindings(brand)" /></td>
               <td class="col-logo">
                 <div class="brand-logo-cell">
                   <div class="brand-image">
@@ -136,9 +137,6 @@
                 <span class="status-badge" :class="brand.is_active ? 'active' : 'inactive'">
                   {{ brand.is_active ? tx('نشط', 'Active') : tx('غير نشط', 'Inactive') }}
                 </span>
-              </td>
-              <td class="col-order">
-                <span class="order-number">{{ brand.sort_order || 0 }}</span>
               </td>
               <td class="col-actions">
                 <div class="actions-group">
@@ -178,7 +176,7 @@
         <form @submit.prevent="submitForm" class="brand-form" novalidate>
           <!-- Logo Upload -->
           <div class="form-group" style="text-align: center;">
-            <label class="form-label">{{ tx('الشعار (اللوجو)', 'Logo') }}</label>
+            <label class="form-label">{{ tx('الشعار', 'Logo') }}</label>
             <div class="image-upload-box" @click="triggerFileInput" @dragover.prevent @drop.prevent="handleDrop">
               <input type="file" ref="fileInput" @change="handleFileChange" accept="image/jpeg,image/png,image/webp,image/svg+xml" class="hidden-input" data-testid="brand-logo-input" />
               <ImageCropModal v-bind="cropModal" @close="closeCrop" @cropped="finishCrop" />
@@ -236,13 +234,6 @@
             </template>
           </BilingualField>
           <span class="form-hint">{{ tx('يُنشأ الرابط تلقائيًا عند تركه فارغًا.', 'The slug is generated automatically when left empty.') }}</span>
-
-          <!-- Sort Order -->
-          <div class="form-group">
-            <label class="form-label">{{ tx('الترتيب', 'Sort Order') }}</label>
-            <input type="number" min="0" step="1" v-model="form.sort_order" class="form-control" :placeholder="tx('رقم الترتيب (0, 1, 2...)', 'Sort number (0, 1, 2...)')" data-testid="brand-sort" />
-            <span v-if="errors.sort_order" class="field-error" data-testid="brand-error-sort">{{ tx('الترتيب يجب أن يكون رقمًا صحيحًا من 0 فأكثر', 'Sort order must be a whole number, 0 or more') }}</span>
-          </div>
 
           <!-- Status + featured -->
           <div class="form-group">
@@ -322,6 +313,10 @@ import BilingualField from '../components/BilingualField.vue';
 import { provideBilingualForm } from '../composables/useBilingualForm';
 import EditorPage from '../components/EditorPage.vue';
 import { useEditorRoute } from '../composables/useEditorRoute';
+import { applyPositions, idSet, newFirst, orderPersisted, positionChanges } from '../domain/reorder';
+import { reorderFailureMessage } from '../utils/reorderMessages';
+import { useDragReorder } from '../composables/useDragReorder';
+import DragHandle from '../components/DragHandle.vue';
 import { isTestProduct } from '../utils/catalogVisibility';
 import {
   brandFormFrom, brandLabel, brandStats, emptyBrandForm, filterBrands, productBrandId, toBrandPayload, validateBrandForm,
@@ -425,12 +420,15 @@ const triggerAlert = (msg, type = 'success') => {
 const getImageUrl = (path) => resolveAssetUrl(path || '');
 
 // Fetch
-const fetchBrands = async () => {
-  loading.value = true;
+const fetchBrands = async ({ silent = false, strict = false } = {}) => {
+  if (!silent) loading.value = true;
   loadFailed.value = false;
   try {
     brands.value = await adminCatalogService.listBrands();
-  } catch {
+  } catch (error) {
+    // A silent refresh (after a reorder) keeps the table as it is; only the reorder itself reports the problem.
+    if (strict) throw error;
+    if (silent) return;
     brands.value = [];
     loadFailed.value = true;
     triggerAlert('فشل جلب العلامات التجارية', 'error');
@@ -438,6 +436,42 @@ const fetchBrands = async () => {
     loading.value = false;
   }
 };
+
+// The brand as it is, with its new position (the logo and the linked products are left alone).
+const saveBrandPosition = (brand, position) => {
+  const values = { ...brandFormFrom(brand), sort_order: position };
+  return adminCatalogService.updateBrand(brand.id, toBrandPayload(values, { isEdit: true, originalProductIds: values.product_ids }));
+};
+const sorted = computed(() => filterBrands(brands.value));
+// Drag and drop: the new order shows at once and is saved as positions 1..N (sort_order). If the server does not take
+// it, every row goes back to where it was and a message says why. `quiet` is the same without messages.
+const reorderBrands = async (list, { quiet = false } = {}) => {
+  const changes = positionChanges(list);
+  if (!changes.length) return;
+  const rollback = applyPositions(changes);
+  try {
+    for (const { item, position } of changes) await saveBrandPosition(item, position);
+    await fetchBrands({ silent: true, strict: true });
+    if (!orderPersisted(list, brands.value)) throw Object.assign(new Error('ORDER_NOT_PERSISTED'), { code: 'ORDER_NOT_PERSISTED' });
+    if (!quiet) triggerAlert('تم تحديث ترتيب العلامات التجارية');
+  } catch (error) {
+    rollback();
+    if (!quiet) triggerAlert(reorderFailureMessage(error), 'error');
+    await fetchBrands({ silent: true });
+  }
+};
+
+// A new item comes first in the list.
+const placeNewFirst = async (known) => {
+  await fetchBrands({ silent: true });
+  await reorderBrands(newFirst(sorted.value, known), { quiet: true });
+};
+
+const drag = useDragReorder({
+  canDrag: computed(() => !searchQuery.value.trim() && !statusFilter.value && !featuredFilter.value && brands.value.length > 1),
+  siblings: () => sorted.value,
+  onReorder: (list) => reorderBrands(list),
+});
 
 // Products for the picker and for the "linked products" counts. Loaded once, again after a save.
 const loadProducts = async () => {
@@ -565,8 +599,9 @@ const submitForm = async () => {
       await adminCatalogService.createBrand(payload, form.value.logo);
       triggerAlert('تمت الإضافة بنجاح');
     }
+    const known = isEdit.value ? null : idSet(brands.value);
     closeModal();
-    await Promise.allSettled([fetchBrands(), loadProducts()]);
+    await Promise.allSettled([known ? placeNewFirst(known) : fetchBrands(), loadProducts()]);
   } catch (error) {
     triggerAlert(apiErrorMessage(error, 'حدث خطأ أثناء الحفظ'), 'error');
   } finally {
@@ -601,6 +636,7 @@ const confirmDelete = async (brand) => {
 </script>
 
 <style scoped>
+.col-drag { width: 44px; text-align: center; padding-inline: 0.4rem !important; }
 .brands-page {
   display: flex;
   flex-direction: column;
